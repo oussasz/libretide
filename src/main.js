@@ -53,8 +53,8 @@ class App {
   info() { return { pid: this.meI.pid, name: (this.meI.name || 'Captain').trim() || 'Captain', color: this.meI.color }; }
   host(g) { this.begin(new HostSession(g, this.info(), true)); }
   async resume(id) { // a shared world may already be open on a friend's machine
-    const g = store.get(id); if (!g) { this.err = 'That save is damaged.'; this.title(); return; } if (!g.shared && Object.keys(g.players).length < 2) return this.host(g);
-    this.busy = 'Looking for your friends at sea...'; this.title(); try { const s = new GuestSession(id, this.info()); await s.connect(6000); this.busy = ''; this.begin(s); } catch { this.busy = ''; this.host(g); }
+    const g = store.get(id); if (!g) { this.err = 'That save is damaged.'; this.title(); return; } const alone = !g.shared && Object.keys(g.players).length < 2; // even then it may be open in another tab
+    this.busy = alone ? 'Setting sail...' : 'Looking for your friends at sea...'; this.title(); try { const s = new GuestSession(id, this.info()); await s.connect(alone ? 330 : 6000); this.busy = ''; this.begin(s); } catch (e) { this.busy = ''; if (e.message === 'self') { this.err = 'This sea is already open in another tab.'; this.title(); } else this.host(g); }
   }
   async connect(c) {
     this.busy = 'Rowing out to your friend...'; this.title(); try { const s = new GuestSession(c, this.info()); await s.connect(14000); this.busy = ''; this.begin(s); }
