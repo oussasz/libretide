@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Sim, newWorld, STEP } from '../src/sim.js';
+import { World, CAPITALS } from '../src/core.js';
+import { shipStats, starterFit, slotCount, CLASSES } from '../src/data.js';
+
+const mk = (step = 0) => { const g = newWorld('t'); g.step = step; const s = new Sim(g); const p = s.addPlayer('a', 'Ana', 0); return { g, s, p }; };
+const run = (s, sec) => { for (let i = 0; i < sec / STEP; i++) s.step(); };
+const finite = (s) => { for (const o of s.ships.values()) assert.ok([o.x, o.z, o.rot, o.vx, o.vz, o.hull].every(Number.isFinite), 'finite ' + o.name); };
+
+test('worlds: every seed has clear docks, reachable borders', () => {
+  for (let k = 0; k < 12; k++) {
+    const w = new World(k * 7919 + 3);
+    assert.ok(w.islands.filter((o) => !o.rock).length > 60);
+    CAPITALS.forEach((c, i) => { const d = w.dock(w.islands[i]); assert.ok(w.shore(d.x, d.z).d > 5, 'dock ' + i); assert.ok(w.neighbours[i].length >= 2); if (i) assert.ok(w.tier[i] > 0); });
+  }
+});
+test('layout matters: weight slows, one-sided guns make her pull', () => {
+  const a = shipStats(0, starterFit()), f = starterFit(); f[0] = f[6] = 0; const b = shipStats(0, f);
+  assert.equal(a.guns[0].length, 2); assert.equal(Math.abs(a.pull) < 1e-9, true); assert.ok(b.pull !== 0); assert.equal(b.guns[0].length, 0);
+  const h = new Array(slotCount(0)).fill('heavy').map((m, i) => (i < 9 && i % 3 !== 1 ? m : 0)); assert.ok(shipStats(0, h).speed < a.speed);
+});
+test('ten quiet minutes: nothing breaks, NPCs stay off the land', () => {
+  const { s, p } = mk(4); s.setInput('a', { sail: 2, turn: 0.1 }); let stuck = 0, n = 0;
+  for (let i = 0; i < 600; i++) { run(s, 1); p.ship.inv.food = p.ship.inv.water = 50; p.ship.hull = p.ship.max; for (const o of s.ships.values()) if (o.ai && o.cls < 4 && !o.dead) { n++; if (s.world.shore(o.x, o.z).d < 1) stuck++; } }
+  finite(s); assert.ok(n > 500); assert.ok(stuck / n < 0.03, `stuck ${stuck}/${n}`); assert.ok(s.ships.size < 60, 'ships ' + s.ships.size);
+});
+test('broadside sinks a ship and leaves loot', () => {
+  const { s, p } = mk(3); const e = s.npc({ cls: 0, fac: 3, x: p.ship.x + 40, z: p.ship.z, rot: p.ship.rot }); p.ship.inv.shot = 60; p.ship.max = p.ship.hull = 9999;
+  for (let i = 0; i < 90 && !e.dead && !e.white; i++) { const T = Math.hypot(e.x - p.ship.x, e.z - p.ship.z) / 46; s.setInput('a', { sail: 0, ax: e.x + e.vx * T, az: e.z + e.vz * T, fire: 1 }); p.ship.inv.shot = 60; if (p.ship.broken.some(Boolean)) { p.ship.broken = []; s.refit(p.ship); } p.ship.rot = Math.PI / 2 + Math.atan2(e.x - p.ship.x, e.z - p.ship.z); run(s, 0.5); }
+  assert.ok(e.dead || e.white); if (e.dead) assert.ok(s.items.size > 0);
+});
+test('starving loses hands, not the game', () => {
+  const { s, p } = mk(4); p.ship.inv.food = 0; p.ship.inv.water = 0; const c = p.ship.crew; run(s, 60); assert.ok(p.ship.crew < c);
+});
+test('leave and come back: same ship, same place, same gold', () => {
+  const { s, p, g } = mk(5); p.ship.inv.gold = 777; p.ship.spare.heavy = 2; run(s, 2); s.addPlayer('b', 'Bo', 1); const { x, z } = p.ship; s.removePlayer('a');
+  const s2 = new Sim(JSON.parse(JSON.stringify(s.save()))); const q = s2.addPlayer('a', 'Ana', 0);
+  assert.equal(q.ship.inv.gold, 777); assert.equal(q.ship.spare.heavy, 2); assert.ok(Math.hypot(q.ship.x - x, q.ship.z - z) < 1); void g;
+});
+test('two on one ship: one steers, one shoots, then back to own ships', () => {
+  const { s, p } = mk(5); const b = s.addPlayer('b', 'Bo', 1); b.ship.x = p.ship.x + 20; b.ship.z = p.ship.z; s.cmd('b', ['crew', 'a']);
+  assert.equal(b.ship, p.ship); assert.equal(p.ship.helm, 'a'); assert.equal(p.ship.gunner, 'b');
+  s.setInput('a', { sail: 3, turn: 1, fire: 0 }); s.setInput('b', { sail: 0, turn: -1, ax: p.ship.x + 50, az: p.ship.z, fire: 1 }); const shot = p.ship.inv.shot; p.ship.rot = 0; run(s, 0.2);
+  assert.equal(p.ship.sail, 3); assert.ok(p.ship.inv.shot < shot); s.cmd('b', ['seat', 'helm']); assert.equal(p.ship.helm, 'b'); assert.equal(p.ship.gunner, 'a');
+  s.cmd('b', ['leave']); assert.notEqual(b.ship, p.ship); assert.equal(p.ship.helm, 'a'); assert.equal([...s.ships.values()].filter((o) => o.pid === 'b').length, 1);
+});
+test('a border war can be fought and won, then raided', () => {
+  const { s, p, g } = mk(5); const tid = s.world.neighbours[0].find((i) => !CAPITALS[i].boss), c = CAPITALS[tid], d = s.world.dock(s.world.islands[tid]);
+  p.ship.x = d.x; p.ship.z = d.z; p.r.rep[g.own[tid]] = -50; s.cmd('a', ['act']); assert.ok(s.war, 'war'); p.ship.max = p.ship.hull = 1e9; p.ship.inv.food = p.ship.inv.water = 1e6;
+  for (let i = 0; i < 400 && s.war; i++) { run(s, 1); if (s.war?.live) for (const f of s.foes()) if (f.hull) s.damage(f, 1e6, p.ship); }
+  assert.equal(g.own[tid], 0); void c; s.raidT = 0; run(s, 0.2); assert.ok(s.raid);
+});
+test('each boss gives its shard, four shards open the maelstrom, the ending resolves', async () => {
+  const { s, p, g } = mk(5);
+  for (const b of ['mist', 'fire', 'ice', 'deep']) {
+    const tid = CAPITALS.findIndex((c) => c.boss === b), c = CAPITALS[tid]; g.own[s.world.neighbours[tid][0]] = 0; const d = s.world.dock(s.world.islands[tid]);
+    p.ship.x = d.x + Math.sin(d.a) * 30; p.ship.z = d.z + Math.cos(d.a) * 30; p.ship.max = p.ship.hull = 1e9; p.ship.inv.food = p.ship.inv.water = 1e6; s.startWar(p, tid); assert.ok(s.war, b);
+    for (let i = 0; i < 500 && s.war; i++) { run(s, 1); p.ship.x = d.x + Math.sin(d.a) * 30; p.ship.z = d.z + Math.cos(d.a) * 30; if (s.war?.live) for (const f of s.foes()) f.type !== undefined ? s.hurtMonster(f, 1e6, p.ship) : s.damage(f, 1e6, p.ship); }
+    assert.equal(g.shards[b], 1, b); void c;
+  }
+  await new Promise((r) => setTimeout(r, 5)); assert.equal(g.step, 6);
+  p.ship.x = 100; p.ship.z = 100; run(s, 1); const boss = [...s.ships.values()].find((o) => o.boss === 'final'); assert.ok(boss); s.damage(boss, 1e6, p.ship); assert.equal(g.step, 7);
+  s.cmd('a', ['end', 'break']); assert.equal(g.step, 8); run(s, 5); finite(s);
+});
+test('monsters chase and hurt', () => {
+  for (const t of [0, 1, 2]) { const { s, p } = mk(5); p.ship.x = 900; p.ship.z = 900; p.ship.safe = 0; p.ship.max = p.ship.hull = 5000; s.monster(t, 960, 900); run(s, 40); assert.ok(p.ship.hull < 5000, 'type ' + t); finite(s); }
+});
+test('port: buy, refit, sail off in a brig', () => {
+  const { s, p } = mk(5); const q = s.portSpawn(0); p.ship.x = q.x; p.ship.z = q.z; p.ship.inv.gold = 5000; p.ship.inv.wood = 60; s.cmd('a', ['dock']); assert.equal(p.offers.length, 3);
+  s.cmd('a', ['mod', 'heavy']); assert.equal(p.ship.spare.heavy, 1); s.cmd('a', ['fit', 3, 'heavy']); assert.equal(p.ship.fit[3], 'heavy'); s.cmd('a', ['ship', 1]); assert.equal(p.ship.cls, 1); assert.equal(p.ship.max, CLASSES[1].hp);
+  s.cmd('a', ['quest', 0]); assert.equal(p.r.quests.length, 1); s.cmd('a', ['buy', 'food', 9999]); assert.ok(p.ship.inv.food <= p.ship.st.cap); s.priv(p);
+});
+
+test('a friend who joins starts beside the others, never on top of them', () => {
+  const sim = new Sim(newWorld('x', 7)); const a = sim.addPlayer('a', 'A', 0), b = sim.addPlayer('b', 'B', 1), c = sim.addPlayer('c', 'C', 2);
+  for (const [p, q] of [[a, b], [a, c], [b, c]]) { const d = Math.hypot(p.ship.x - q.ship.x, p.ship.z - q.ship.z); assert.ok(d >= 25 && d < 90, `distance ${d}`); }
+});

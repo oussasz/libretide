@@ -1,0 +1,8 @@
+test
+lab.html
+package.json
+.claude
+.env*
+*.md
+.*
+!.vercelignore

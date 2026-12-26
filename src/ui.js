@@ -1,0 +1,200 @@
+// Everything drawn over the sea: HUD, story, port, workshop.
+import { CAPITALS, clamp, dist } from './core.js';
+import { CLASSES, MODULES, TOWER, slotCount, slotKind, slotPos, fits, hullBeam, shipStats, goodsPrice, PRICES, FAC_COLOR } from './data.js';
+import { DLG, WHO, FACN, SHIPN, SHIPD, MOD, MONN, BARK, cap } from './text.js';
+import { Chart } from './chart.js';
+
+export const COLORS = ['#e0a63c', '#4fa3b8', '#c4503f', '#7fa650', '#b58ad0', '#e08d5a', '#e6e0d2', '#5f7fd0', '#d06f9a'];
+export const pcol = (c) => COLORS[(c | 0) % COLORS.length];
+const P = {
+  hull: 'M3 11h14c-1 4-3 5-7 5s-6-1-7-5zM10 3v8M10 4l5 5h-5', rig: 'M10 2v16M10 4c5 2 6 6 6 9h-6M8 6c-3 2-4 4-4 7h4', crew: 'M10 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 17c0-4 3-6 6-6s6 2 6 6', food: 'M5 13c-2-4 1-9 6-9 4 0 6 3 4 7-2 3-7 5-10 2zM5 13l-2 3', water: 'M10 2c3 4 5 7 5 10a5 5 0 0 1-10 0c0-3 2-6 5-10z',
+  wood: 'M3 7l11-3 3 3-11 3zM6 10v5l11-3V7M3 7v5l3 3', shot: 'M10 16a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11zM8 8c1-1 2-1 3-1', gold: 'M10 6c4 0 6-1 6-2s-2-2-6-2-6 1-6 2 2 2 6 2zM4 4v5c0 1 2 2 6 2s6-1 6-2V4M4 9v5c0 1 2 2 6 2s6-1 6-2V9', goods: 'M3 7l7-4 7 4v7l-7 4-7-4zM3 7l7 4 7-4M10 11v7',
+};
+export const ico = (n) => `<svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="${P[n]}"/></svg>`;
+export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const el = (t, c, p) => { const e = document.createElement(t); if (c) e.className = c; p?.append(e); return e; };
+let KM = null; navigator.keyboard?.getLayoutMap?.().then((m) => (KM = m)).catch(() => {}); // AZERTY players see their own letters
+export const key = (c) => (KM?.get(c) || c.replace(/^Key|^Digit/, '')).toUpperCase();
+const mmss = (s) => `${Math.max(0, s / 60) | 0}:${String(Math.max(0, s | 0) % 60).padStart(2, '0')}`;
+const miles = (d) => (d < 100 ? 'close' : `${(d / 100).toFixed(d < 1000 ? 1 : 0)} mi`);
+const SLOTI = {
+  cannon: '<path d="M4 9h13l3 1.5v3L17 15H4z"/><circle cx="8" cy="18" r="1.8"/>', heavy: '<path d="M3 7h14l4 2v5l-4 2H3z" fill="currentColor"/><circle cx="8" cy="19" r="2"/>', armor: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>', mast: '<path d="M12 2v20M12 4c6 2 7 7 7 11h-7M10 7c-4 2-5 5-5 8h5"/>', hold: '<path d="M4 8h16v11H4zM4 8l3-4h10l3 4M12 8v11"/>',
+  quarters: '<path d="M3 8c6 6 12 6 18 0M5 9v9M19 9v9"/>', mortar: '<path d="M7 19l3-13h5l3 13zM5 19h15"/><circle cx="12.5" cy="3" r="1.5"/>', workshop: '<path d="M4 20L14 10M12 6l4-3 5 5-3 4z"/>', chaser: '<path d="M10 21V8l-1-5h6l-1 5v13z"/>', ram: '<path d="M12 2l5 14H7zM8 16v5M16 16v5"/>',
+};
+const slotIcon = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${SLOTI[k]}</svg>`;
+
+// split a speech into subtitle-sized pieces, on sentence ends
+function cuts(t) { const W = t.split(' '), C = [0]; let n = 0; W.forEach((w, i) => { n += w.length + 1; if (i < W.length - 3 && ((n > 62 && /[.?!]$/.test(w)) || (n > 105 && /,$/.test(w)))) { C.push(i + 1); n = 0; } }); C.push(W.length); return C; }
+
+export class UI {
+  constructor(app) {
+    this.app = app; this.hud = document.getElementById('hud'); this.root = document.getElementById('ui'); this.tags = []; this.arrows = []; this.panel = null; this.tab = 'supplies'; this.slot = -1; this.q = []; this.barkT = {}; this.way = null; this.hints = {}; this.sig = {};
+    this.hud.innerHTML = `<div id="tags"></div><div id="hurt"></div><div id="obj"><b></b><span></span></div><div id="crewl"></div><div id="toasts" aria-live="polite"></div><div id="ban"><b></b><span></span></div><div id="chat"><div></div><input maxlength="140" placeholder="Say something" aria-label="Chat" hidden></div>
+      <div id="ship"><div class="nm"></div><div class="bar h"><i></i><em></em></div><div class="bar r"><i></i></div><div class="res"></div></div>
+      <div id="mid"><div id="hint"></div><div id="prompt" hidden></div><div id="sails"></div></div><div id="ammo"></div>
+      <div id="dlg" hidden><img alt=""><div><b></b><p></p></div></div><div id="bark" hidden></div>`;
+    this.$ = (s) => this.hud.querySelector(s); this.pan = el('div', '', this.root); this.pan.id = 'panel'; this.pan.hidden = true; this.map = new Chart(this, this.root); this.modal = el('div', '', this.root); this.modal.id = 'modal'; this.modal.hidden = true;
+    const act = (e) => { const b = e.target.closest?.('[data-a]'); if (!b || b.disabled) return; if (e.type === 'click' ? e.detail !== 0 : e.button) return; const [n, ...a] = b.dataset.a.split('|'); this.do(n, a.map((v) => (v !== '' && isFinite(v) ? +v : v))); };
+    for (const r of [this.root, this.hud]) { r.addEventListener('pointerdown', act); r.addEventListener('click', act); r.addEventListener('contextmenu', (e) => e.preventDefault()); }
+    this.root.addEventListener('input', (e) => { const k = e.target.dataset?.set; if (k) { this.app.set[k] = +e.target.value; this.app.saveSet(); } });
+    this.ci = this.$('#chat input'); this.ci.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { const t = this.ci.value.trim(); if (t) this.S.cmd('chat', t); this.chat(0); } if (e.key === 'Escape') this.chat(0); }); this.ci.addEventListener('blur', () => this.chat(0));
+    this.$('#dlg').addEventListener('pointerdown', () => this.nextLine(true));
+  }
+  bind(S) { this.S = S; this.hud.hidden = false; this.q = []; this.line = null; this.$('#dlg').hidden = true; this.$('#toasts').innerHTML = ''; this.$('#chat div').innerHTML = ''; this.way = null; this.pings = null; this.close(); this.map.bind(S); this.sig = {}; this.shownEnd = false; }
+  unbind() { this.S = null; this.hud.hidden = true; clearTimeout(this.dt); this.line = null; this.q = []; this.close(); this.map.show(0); this.modal.hidden = true; this.app.audio.hush(); }
+  get open() { return !!this.panel || !this.modal.hidden || this.map.on; }
+
+  // ------------------------------------------------------------ actions
+  do(n, a) {
+    const S = this.S, A = this.app;
+    if (n === 'c') { S.cmd(...a); if (a[0] === 'war' || a[0] === 'board' || (a[0] === 'hail' && a[2] !== 'trade' && a[2] !== 'gift')) this.close(); }
+    else if (n === 'tab') { this.tab = a[0]; this.slot = -1; } else if (n === 'slot') this.slot = this.slot === a[0] ? -1 : a[0]; else if (n === 'buyfit') { S.cmd('mod', a[0]); S.cmd('fit', this.slot, a[0]); }
+    else if (n === 'x') { this.close(); this.modal.hidden = true; A.pause(false); } else if (n === 'end') { S.cmd('end', a[0]); this.modal.hidden = true; } else if (n === 'invite') this.invite(); else if (n === 'quit') A.leave();
+    else if (n === 'full') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); } else A.menuDo(n, a);
+    this.sig.panel = '';
+  }
+  async invite() { const u = `${location.origin}${location.pathname}?w=${this.S.code}`; let ok = false; try { await navigator.clipboard.writeText(u); ok = true; } catch { /* shown instead */ } this.toast(ok ? 'Invite link copied. Send it to your friends.' : u, 'good', ok ? 5 : 20); }
+  openPanel(k, d) { this.panel = { k, d }; this.sig.panel = ''; this.slot = -1; this.pan.hidden = false; this.pan.className = k; this.pan.scrollTop = 0; }
+  close() { this.panel = null; this.pan.hidden = true; }
+  chat(on) { if (on) { this.ci.hidden = false; this.ci.value = ''; this.ci.focus(); } else if (!this.ci.hidden) { this.ci.hidden = true; this.ci.blur(); } this.$('#chat').classList.toggle('on', !!on); }
+  say(n, c, t) { const e = el('p', '', this.$('#chat div')); e.innerHTML = `<b style="color:${pcol(c)}">${esc(n)}</b> ${esc(t)}`; while (e.parentNode.children.length > 7) e.parentNode.firstChild.remove(); setTimeout(() => e.classList.add('old'), 14000); }
+
+  // ------------------------------------------------------------ messages
+  toast(t, tone = '', s = 5) { const b = this.$('#toasts'), e = el('div', 't ' + tone); e.textContent = t; b.prepend(e); while (b.children.length > 5) b.lastChild.remove(); setTimeout(() => { e.classList.add('out'); setTimeout(() => e.remove(), 500); }, s * 1000); }
+  banner(a, b = '', tone = '') { const e = this.$('#ban'); e.className = ''; void e.offsetWidth; e.className = 'on ' + tone; e.children[0].textContent = a; e.children[1].textContent = b; }
+  dialog(id) { const L = DLG[id]; if (!L) return; for (const [who, f, text] of L) this.q.push([who, f, text]); if (!this.line) this.nextLine(); }
+  nextLine(user) {
+    const D = this.$('#dlg'), l = this.q.shift(); clearTimeout(this.dt); this.app.audio.hush(); if (!l) { this.line = null; D.hidden = true; return; }
+    const [who, f, text] = l, w = text.split(' ').length, me = (this.line = { words: text.split(' '), shown: 0, rate: 3.1, cuts: cuts(text) }); this.$('#bark').hidden = true; D.hidden = false; D.className = who ? 'who' : 'nar'; if (who) D.children[0].src = `assets/p/${who}.webp`; D.querySelector('b').textContent = who ? WHO[who] : ''; D.querySelector('p').textContent = '';
+    const fin = (s) => { if (this.line === me) { clearTimeout(this.dt); this.dt = setTimeout(() => this.nextLine(), s); } };
+    this.app.audio.say('d_' + f, (ok) => fin(ok ? 900 : (w / 2.7) * 1000 + 800)); const vo = this.app.audio.vo; if (vo) vo.onloadedmetadata = () => { if (vo.duration > 1 && isFinite(vo.duration)) me.rate = w / (vo.duration * 0.93); };
+  }
+  words() { const l = this.line; if (!l) return; const n = Math.min(l.words.length, Math.ceil(l.shown)); if (n === l.n) return; l.n = n; let i = 0; while (i < l.cuts.length - 2 && n > l.cuts[i + 1]) i++; const a = l.cuts[i], b = l.cuts[i + 1]; this.$('#dlg p').innerHTML = `${esc(l.words.slice(a, n).join(' '))}<u> ${esc(l.words.slice(n, b).join(' '))}</u>`; }
+  bark(k, gap = 25) {
+    const t = performance.now() / 1000; if (this.line || (this.barkT[k] || 0) > t || (this.barkT.any || 0) > t) return;
+    if (!this.app.audio.say('b_' + k, () => { this.$('#bark').hidden = true; }, true)) return; this.barkT[k] = t + gap; this.barkT.any = t + 4; const b = this.$('#bark'); if (BARK[k]) { b.textContent = BARK[k]; b.hidden = false; }
+  }
+
+  // ------------------------------------------------------------ objective
+  goal() {
+    const S = this.S, st = S.story, m = S.my, W = S.world; if (!st || !m) return null;
+    const at = (i) => ({ x: CAPITALS[i].x, z: CAPITALS[i].z }), near = (L) => { let b = null, d = 1e9; for (const o of L) { const q = dist(o, m); if (q < d) { d = q; b = o; } } return b; };
+    if (st.war) { const w = st.war, foe = w.live ? near([...S.ships.values()].filter((o) => o.vis && !o.dead && !o.white && o.war === w.tid && o.cls !== TOWER)) : null, left = Math.max(0, w.until - S.time); return { t: w.tid >= 0 ? `War for ${cap(w.tid)}` : 'The Drowned Admiral', s: w.live ? `Wave ${w.stage} of ${w.n}${w.left ? `, ${w.left} left` : ''}` : w.stage ? `Next wave in ${Math.ceil(left)}s. Refit now.` : `They come in ${Math.ceil(left)}s`, ...(foe ? { x: foe.x, z: foe.z } : w.tid >= 0 ? at(w.tid) : { x: 0, z: 0 }), war: 1 }; }
+    if (st.raid) return { t: `Defend ${cap(st.raid.tid)}`, s: `${FACN[st.raid.fac]} take it in ${mmss(st.raid.until - S.time)}`, ...at(st.raid.tid), war: 1 };
+    if (st.step === 0) { const i = near([...S.items.values()].filter((q) => q.t !== 'fish')); return { t: 'Haul in the wreckage', s: `${st.cnt} of 4. Sail over it.`, ...(i ? { x: i.x, z: i.z } : {}) }; }
+    if (st.step === 1) { const i = near(W.islands.filter((o) => !o.rock && o.cap === undefined)); return { t: 'Find water and timber', s: 'Stop beside any island', x: i.x, z: i.z, r: i.r }; }
+    if (st.step === 2) return { t: 'Sail to Port Hope', s: 'Moor at the pier', ...at(0) };
+    if (st.step === 3) { const i = near([...S.ships.values()].filter((s) => s.vis && !s.dead && s.id !== m.id && !s.pid && !s.owner && s.cls !== TOWER)); return { t: 'Take a prize', s: 'Fit guns, then beat any ship at sea', ...(i ? { x: i.x, z: i.z } : {}) }; }
+    if (st.step === 4) return { t: 'Back to Port Hope', s: 'Finn is waiting', ...at(0) };
+    if (st.step === 5) { const n = Object.keys(st.shards).length, i = near(CAPITALS.map((c, q) => ({ ...c, i: q })).filter((c) => st.own[c.i] !== 0 && W.neighbours[c.i].some((j) => st.own[j] === 0))); return { t: 'Take their borders', s: `${n} of 4 shards found`, ...(i ? { x: i.x, z: i.z, n: i.name } : {}) }; }
+    if (st.step === 6) { const b = [...S.ships.values()].find((o) => o.boss && o.vis && !o.dead); if (b) return { t: 'Sink the Drowned Admiral', s: '', x: b.x, z: b.z, war: 1 }; } if (st.step === 6) return { t: 'Sail into the Maelstrom', s: 'Bring everything you have', x: 0, z: 0 }; if (st.step === 7) return { t: 'The compass is yours', s: '' };
+    const own = st.own.filter((f) => f === 0).length; return own < CAPITALS.length ? { t: 'The sea is yours to rule', s: `${own} of ${CAPITALS.length} ports` } : { t: 'Every border is yours', s: '' };
+  }
+
+  // ------------------------------------------------------------ frame
+  update(dt, V) {
+    const S = this.S, me = S?.me, m = S?.my; if (!S || !me || !S.story) return; const set = (k, v, f) => { if (this.sig[k] !== v) { this.sig[k] = v; f(v); } };
+    if (this.line) { const n = performance.now(); this.line.shown += Math.min(0.5, (n - (this.line.at || n)) / 1000) * this.line.rate; this.line.at = n; this.words(); }
+    set('ship', `${m?.name}|${m?.cls}|${me.hull}|${me.max}|${me.rig}|${me.aboard}`, () => { this.$('.nm').textContent = me.aboard ? `${m?.name || ''}'s ship` : SHIPN[m?.cls ?? 0]; const k = clamp(me.hull / me.max, 0, 1); this.$('.h i').style.transform = `scaleX(${k})`; this.$('.h').classList.toggle('low', k < 0.35); this.$('.h em').textContent = `${Math.max(0, me.hull)} / ${me.max}`; this.$('.r i').style.transform = `scaleX(${me.rig / 100})`; });
+    set('res', [me.crew, me.mcrew, me.food, me.water, me.wood, me.shot, me.gold, me.goods].join(), () => { const r = (k, v, low, t) => `<span class="${low ? 'low' : ''}" title="${t}">${ico(k)}${v}</span>`; this.$('.res').innerHTML = r('crew', `${me.crew}<small>/${me.mcrew}</small>`, me.crew < 3, 'Crew') + r('food', me.food, me.food < 9, 'Food') + r('water', me.water, me.water < 9, 'Water') + r('wood', me.wood, me.wood < 3, 'Wood') + r('shot', me.shot, me.shot < 9, 'Shot') + r('gold', me.gold, 0, 'Gold') + (me.goods ? r('goods', me.goods, 0, 'Trade goods') : ''); });
+    const sl = me.helm ? this.app.sail : m?.sail || 0; set('sail', `${sl}${me.helm}${me.gunner}`, () => { this.$('#sails').innerHTML = `<span>${sl < 0 ? 'Astern' : ['Sails down', 'Slow', 'Half sail', 'Full sail'][sl]}</span>${[1, 2, 3].map((i) => `<i class="${sl >= i ? 'on' : ''}"></i>`).join('')}${me.helm && me.gunner ? '' : `<em>${me.helm ? 'At the wheel' : me.gunner ? 'On the guns' : 'Aboard'} <kbd>${key('KeyF')}</kbd> swap</em>`}`; });
+    const mt = m?.st?.mortars?.length ? Math.ceil(me.ml) : -1; set('ammo', `${me.ammo}|${mt}|${me.gunner}`, () => { this.$('#ammo').innerHTML = me.gunner ? ['Round', 'Chain', 'Grape'].map((n, i) => `<span class="${me.ammo === i ? 'on' : ''}" title="${['Breaks hulls', 'Tears sails', 'Clears the deck'][i]}"><kbd>${i + 1}</kbd>${n}</span>`).join('') + (mt >= 0 ? `<span class="${mt ? '' : 'on'}"><kbd>Right</kbd>Mortar${mt ? ` ${mt}s` : ''}</span>` : '') : ''; });
+    const g = (this.g0 = this.goal()), gd = g && g.x !== undefined && m ? Math.max(0, dist(g, m) - (g.r || 0)) : 0, gt = g ? [g.s, g.n, g.x !== undefined ? miles(gd) : ''].filter(Boolean).join('  ·  ') : ''; set('obj', `${g?.t}|${gt}`, () => { this.$('#obj b').textContent = g?.t || ''; this.$('#obj span').textContent = gt; this.$('#obj').classList.toggle('war', !!g?.war); });
+    this.prompt(me); this.marks(S, V, m, g);
+    set('pl', JSON.stringify(S.players.map((p) => [p.n, p.c, p.ab])) + S.status, () => { this.$('#crewl').innerHTML = (S.players.length > 1 ? S.players.map((p) => `<span><i style="background:${pcol(p.c)}"></i>${esc(p.n)}</span>`).join('') : '') + `<button data-a="invite">Invite friends <b>${S.code}</b></button>${S.host && S.status === 'offline' ? '<small>No connection. Friends cannot join right now.</small>' : ''}`; });
+    if (this.panel) this.drawPanel(me, m); this.map.draw(m, g); this.$('#hurt').style.opacity = me.dead ? 0 : clamp((0.4 - me.hull / me.max) * 2.2, 0, 0.75);
+    if (S.story.step === 7 && !this.line && !this.q.length && this.modal.hidden && !this.shownEnd) { this.shownEnd = true; setTimeout(() => this.S === S && S.story.step === 7 && this.endChoice(), 700); }
+    this.hint(dt, me, m, S);
+  }
+  prompt(me) {
+    const p = me.prompt, a = me.act; let h = '';
+    if (a) h = `<i style="transform:scaleX(${a.p})"></i><span>${{ gather: 'The boat is ashore', dig: 'Digging', fish: 'Hauling the nets' }[a.k]}</span>`;
+    else if (p && !this.panel && !me.dead) {
+      const T = { leave: () => 'Go back to your own ship', board: () => (p.slow ? `Slow down to board ${esc(p.n)}` : p.w ? `Take ${esc(p.n)}` : `Board ${esc(p.n)}`), port: () => `Moor at ${cap(p.id)}`, attack: () => `Go to war for ${cap(p.id)}`, closed: () => (p.why === 'war' ? 'The port is closed while the guns speak' : p.why === 'story' ? `${cap(p.id)} will not have you. Not yet.` : `Take a border next to ${cap(p.id)} first`), dig: () => (p.slow ? 'Drop sails to dig here' : 'Dig for the treasure'), gather: () => (p.slow ? 'Drop sails to land here' : 'Send a boat ashore'), fish: () => (p.slow ? 'Slow down to fish' : 'Cast the nets'), crew: () => `Join ${esc(p.n)}'s ship`, hail: () => `Hail ${esc(p.n)}` }[p.k];
+      h = !T ? '' : p.slow || p.k === 'closed' ? `<span class="dim">${T()}</span>` : `<kbd>${key('KeyE')}</kbd><span>${T()}</span>`;
+    }
+    if (this.sig.pr !== h) { this.sig.pr = h; const e = this.$('#prompt'); e.hidden = !h; e.innerHTML = h; }
+  }
+  hint(dt, me, m, S) {
+    const H = this.hints, st = S.story.step; let t = ''; if (S.input.turn) H.turn = (H.turn || 0) + dt; if (this.app.sail > 0) H.sail = 1; if (S.input.fire) H.fire = (H.fire || 0) + dt; if (S.input.rep) H.rep = 1; if (this.panel?.k === 'ship') H.ship = 1;
+    if (me.dead) t = 'Your ship is lost. Wait for the tide.'; else if (!H.sail && me.helm) t = `<kbd>${key('KeyW')}</kbd> raise sails <kbd>${key('KeyS')}</kbd> lower them`; else if ((H.turn || 0) < 1.2 && me.helm) t = `<kbd>${key('KeyA')}</kbd> <kbd>${key('KeyD')}</kbd> steer`;
+    else if (me.hull < me.max * 0.6 && me.wood > 0 && !H.rep) t = `Hold <kbd>${key('KeyR')}</kbd> to repair with wood`; else if (st >= 3 && (H.fire || 0) < 0.5 && me.gunner) t = 'Aim beside your ship with the mouse. Hold the left button to fire.'; else if (st >= 3 && !H.ship) t = `<kbd>${key('KeyC')}</kbd> your ship <kbd>${key('KeyM')}</kbd> the chart`;
+    if (this.sig.hint !== t) { this.sig.hint = t; this.$('#hint').innerHTML = t; }
+  }
+  marks(S, V, m, g) {
+    const box = this.$('#tags'), W = innerWidth, H = innerHeight; let n = 0, k = 0;
+    const tag = (x, y, z, h, cls, bar) => {
+      const p = V.project(x, y, z, (this.pt ||= {})); if (!p.on) return; const e = this.tags[n] || (this.tags[n] = el('div', 'tag', box)); n++; e.style.display = ''; e.style.transform = `translate(${p.x | 0}px,${p.y | 0}px) translate(-50%,-100%)`;
+      const s = h + cls + (bar ?? ''); if (e.s !== s) { e.s = s; e.className = 'tag ' + cls; e.innerHTML = h + (bar !== undefined ? `<u><i style="width:${bar}%"></i></u>` : ''); }
+    };
+    for (const s of S.ships.values()) {
+      if (!s.vis || s.dead || s.id === m?.id) continue; const d = m ? dist(s, m) : 0, foe = S.me.foe === s.id || s.war, y = s.cls === TOWER ? 15 : CLASSES[s.cls].len * 0.95 + 3, hurt = s.hull < 0.995, bar = Math.round(s.hull * 50) * 2;
+      if (s.pid || s.owner === S.pid) { const o = S.players.find((p) => p.pid === s.pid); tag(s.x, y, s.z, `<b style="color:${pcol(o?.c ?? s.color)}">${esc(s.name)}</b>`, '', hurt ? bar : undefined); }
+      else if (d < 170 && (foe || hurt || d < 75)) tag(s.x, y, s.z, s.cls === TOWER ? '' : `<b>${esc(s.name)}</b>${s.white ? '<em>struck her colours</em>' : ''}`, foe ? 'foe' : 'f' + s.fac, hurt || foe ? bar : undefined);
+    }
+    for (const q of S.mons.values()) if (q.vis && q.st && q.hp < 1) tag(q.x, 13, q.z, `<b>${MONN[q.type]}</b>`, 'foe', Math.round(q.hp * 50) * 2);
+    const arrow = (x, z, col, t) => {
+      const p = V.project(x, 0, z, (this.pa ||= {})), cx = W / 2, cy = H / 2, b = m || { x: V.tx, z: V.tz }; let dx = p.x - cx, dy = p.y - cy; if (dist({ x, z }, b) > 200) { dx = x - b.x; dy = z - b.z; const l = Math.hypot(dx, dy) || 1; dx = (dx / l) * 1e4; dy = (dy / l) * 1e4; }
+      const f = Math.max(Math.abs(dx) / (cx - 46), Math.abs(dy) / (cy - 84)), on = f <= 1, e = this.arrows[k] || (this.arrows[k] = el('div', 'arw', box)); k++; e.style.display = ''; if (!on) { dx /= f; dy /= f; }
+      e.style.color = col; e.style.transform = `translate(${(cx + dx) | 0}px,${(cy + dy) | 0}px)`; const a = on ? 180 : (Math.atan2(dx, -dy) * 180) / Math.PI; if (e.s !== t) { e.s = t; e.innerHTML = '<svg viewBox="-10 -10 20 20"><path d="M0-8 6 5 0 2-6 5z"/></svg><span></span>'; e.children[1].textContent = t; } e.children[0].style.transform = `${on ? 'translateY(-26px) ' : ''}rotate(${a | 0}deg)`;
+    };
+    if (m) {
+      if (g && g.x !== undefined) arrow(g.x, g.z, g.war ? '#ff8560' : '#f1c56b', ''); if (this.way) { arrow(this.way.x, this.way.z, '#e9f1f2', ''); if (dist(this.way, m) < 60) this.way = null; }
+      for (const p of S.players) if (p.sid !== m.id && !p.ab) { const s = S.ships.get(p.sid), q = s?.vis ? s : p; if (dist(q, m) > 90) arrow(q.x, q.z, pcol(p.c), p.n); } for (const q of S.me.quests) if (q.x !== undefined && dist(q, m) < 700) arrow(q.x, q.z, '#d9a0ff', '');
+      if (this.pings) { this.pings = this.pings.filter((p) => p.t > performance.now()); for (const p of this.pings) arrow(p.x, p.z, pcol(p.c), p.n); }
+    }
+    for (; n < this.tags.length; n++) this.tags[n].style.display = 'none'; for (; k < this.arrows.length; k++) this.arrows[k].style.display = 'none';
+  }
+
+  // ------------------------------------------------------------ panels
+  drawPanel(me, m) {
+    const { k, d } = this.panel; if (!m || me.dead || (k === 'port' && me.port < 0)) return this.close(); if (k === 'hail' || k === 'board') { const o = this.S.ships.get(d.id); if (!o || o.dead || dist(o, m) > 78) return this.close(); }
+    const s = JSON.stringify([k, this.tab, this.slot, me.gold, me.wood, me.food, me.water, me.shot, me.goods, me.crew, me.mcrew, me.cap, me.hull, me.rig, me.spare, me.quests.length, me.offers?.map((o) => o.taken), me.calm, me.port, m.ver, me.esc, this.S.story.fort]); if (s === this.sig.panel) return; this.sig.panel = s;
+    const y = this.pan.scrollTop; this.pan.innerHTML = `<button class="x" data-a="x" aria-label="Close">×</button>${this['p_' + k](me, m, d)}`; this.pan.scrollTop = y;
+  }
+  row(a, b, btn) { return `<div class="row"><div><b>${a}</b><span>${b}</span></div><div>${btn}</div></div>`; }
+  bt(t, a, dis, c = '') { return `<button class="${c}" data-a="${a}" ${dis ? 'disabled' : ''}>${t}</button>`; }
+  gp(n) { return `${ico('gold')}${n}`; }
+  p_port(me, m) {
+    const c = me.port, own = this.S.story.own[c], T = [['supplies', 'Supplies'], ['workshop', 'Workshop'], ['yard', 'Shipyard'], ['contracts', 'Contracts'], ...(own === 0 && c ? [['fort', 'Fort']] : [])]; if (!T.some(([t]) => t === this.tab)) this.tab = 'supplies';
+    return `<header>${c === 0 ? '<img src="assets/p/finn.webp" alt="">' : ''}<div><h2>${cap(c)}</h2><p>${own === 0 ? 'Your waters' : FACN[own]}</p></div><strong>${this.gp(me.gold)}</strong></header><nav>${T.map(([t, n]) => `<button data-a="tab|${t}" class="${t === this.tab ? 'on' : ''}">${n}</button>`).join('')}</nav>${this['t_' + this.tab](me, m, c)}${this.S.story.step >= 5 && own !== 0 && !this.S.story.war && this.S.world.neighbours[c].some((j) => this.S.story.own[j] === 0) ? `<h3>Their border</h3>${this.row(`Take ${cap(c)}`, 'Beat three waves of ships and the port is yours', this.bt('Declare war', 'c|war', 0, 'bad'))}` : ''}`;
+  }
+  t_supplies(me, m, c) {
+    const br = (m.broken || []).filter(Boolean).length, cost = Math.ceil((me.max - me.hull) * 0.25 + (1 - me.rig / 100) * 30 + br * 10), pr = goodsPrice(c, this.S.time);
+    const R = (k, n) => { const no = me[k] >= me.cap || me.gold < PRICES[k]; return this.row(ico(k) + n, `${me[k]} of ${me.cap}  ·  ${PRICES[k]} gold each`, this.bt('+10', `c|buy|${k}|10`, no) + this.bt('Fill', `c|buy|${k}|500`, no)); }, nc = me.crew >= me.mcrew || me.gold < 12;
+    return (cost > 0 ? this.row(ico('hull') + 'Repair the ship', `Hull ${Math.round((me.hull / me.max) * 100)}%, sails ${me.rig}%${br ? `, ${br} broken` : ''}`, this.bt(this.gp(cost), 'c|mend', me.gold < 1, 'pri')) : '') + R('food', 'Food') + R('water', 'Water') + R('wood', 'Wood') + R('shot', 'Shot') + this.row(ico('crew') + 'Crew', `${me.crew} of ${me.mcrew}  ·  12 gold each`, this.bt('+1', 'c|recruit|1', nc) + this.bt('Fill', 'c|recruit|40', nc))
+      + `<h3>Trade goods</h3>${this.row(ico('goods') + `${pr} gold today`, `You carry ${me.goods}. Every port pays a different price.`, this.bt('Buy 10', 'c|goods|buy|10', me.gold < pr || me.goods >= me.cap) + this.bt('Sell all', 'c|goods|sell|999', !me.goods))}`;
+  }
+  hullSvg(m) { const c = CLASSES[m.cls], H = 330, X = 82 / (c.beam / 2), L = [], R = []; for (let i = 0; i <= 30; i++) { const t = 0.5 - i / 30, w = hullBeam(c, t) * X, y = (0.5 - t) * H; L.push(`${(110 - w).toFixed(1)} ${y.toFixed(1)}`); R.unshift(`${(110 + w).toFixed(1)} ${y.toFixed(1)}`); } return `<svg class="hl" viewBox="0 -8 220 346"><path d="M${L.join('L')}L${R.join('L')}Z"/></svg>`; }
+  t_workshop(me, m, port) {
+    const n = slotCount(m.cls), c = CLASSES[m.cls], st = shipStats(m.cls, m.fit, m.broken), sp = me.spare, inPort = port !== undefined, can = inPort || me.calm, i = this.slot; let s = '', r = '';
+    for (let q = 0; q < n; q++) { const p = slotPos(m.cls, q), f = m.fit[q], x = q >= c.rows * 3 ? 110 : 110 - p.side * 62, y = (0.5 - p.z / c.len) * 330; s += `<button class="sl ${f ? '' : 'e'} ${m.broken?.[q] ? 'br' : ''} ${i === q ? 'on' : ''}" style="left:${(x / 220) * 100}%;top:${((y + 8) / 346) * 100}%" data-a="slot|${q}" aria-label="${f ? MOD[f][0] : 'Empty place'}" title="${f ? MOD[f][0] : 'Empty'}">${f ? slotIcon(f) : ''}</button>`; }
+    const bar = (t, v, x = '') => `<div class="st"><span>${t}</span><u><i style="width:${clamp(v, 0, 1) * 100}%"></i></u><em>${x}</em></div>`, bal = st.list;
+    if (i >= 0 && i < n) {
+      const f = m.fit[i], K = { s: 'Side', m: 'Middle deck', b: 'Bow', e: 'Stern' }[slotKind(m.cls, i)]; r = `<h3>${K}${f ? `: ${MOD[f][0].toLowerCase()}` : ''}</h3>${m.broken?.[i] ? '<p class="warn">Knocked out. Repair the ship to use it again.</p>' : ''}`; let any = 0; if (f) r += this.row('Take it off', m.broken?.[i] ? 'Costs 3 wood' : 'Goes to your store', this.bt('Remove', `c|fit|${i}|0`, !can));
+      for (const q in MODULES) if (fits(m.cls, i, q) && q !== f) { const have = sp[q] || 0, D = MODULES[q]; if (have) { any = 1; r += this.row(`${MOD[q][0]} <small>×${have}</small>`, MOD[q][1], this.bt('Fit', `c|fit|${i}|${q}`, !can, 'pri')); } else if (inPort) { any = 1; r += this.row(MOD[q][0], MOD[q][1], this.bt(`${this.gp(D.gold)} ${ico('wood')}${D.wood}`, `buyfit|${q}`, me.gold < D.gold || me.wood < D.wood)); } }
+      if (!any) r += '<p class="dim">Nothing in the store fits here. Buy parts in port, or take them from other ships.</p>';
+    } else { const L = Object.keys(sp).filter((q) => sp[q] > 0); r = `<h3>In store</h3>${L.length ? L.map((q) => this.row(`${MOD[q][0]} <small>×${sp[q]}</small>`, MOD[q][1], inPort ? this.bt(`Sell ${this.gp(Math.round(MODULES[q].gold * 0.5))}`, `c|sell|${q}`) : '')).join('') : '<p class="dim">Empty.</p>'}`; }
+    return `<div class="ws"><div class="hull">${this.hullSvg(m)}${s}</div><div class="sts">${bar('Speed', st.speed / 21)}${bar('Turning', st.turn / 1.05)}${bar('Weight', st.load / 1.3, st.load > 1 ? 'heavy' : '')}<div class="st bal"><span>Balance</span><u><i style="left:${clamp(50 - bal * 90, 4, 96)}%"></i></u><em>${Math.abs(bal) < 0.06 ? 'even' : bal > 0 ? 'leans left' : 'leans right'}</em></div><div class="gn"><b>${st.guns[0].length}</b><span>guns a side</span><b>${st.guns[1].length}</b></div><p class="dim">${can ? 'Pick a place on the ship to change it. Weight on one side pulls her that way.' : 'Stop and lose your enemies to refit at sea.'}</p></div></div>${r}`;
+  }
+  t_yard(me, m) { return [1, 2, 3].map((i) => { const c = CLASSES[i], cost = Math.max(0, c.price - Math.round(CLASSES[m.cls].price * 0.6)); return `<div class="card ${m.cls === i ? 'own' : ''}"><div><h3>${SHIPN[i]}</h3><p>${SHIPD[i]}</p><small>Hull ${c.hp}  ·  Crew ${c.crew}  ·  Hold ${c.cap}</small></div>${m.cls === i ? '<em>Yours</em>' : this.bt(this.gp(cost), `c|ship|${i}`, me.gold < cost, 'pri')}</div>`; }).join('') + '<p class="dim">Your old ship is traded in. Everything bolted to her comes with you.</p>'; }
+  qtext(q) { return q.t === 'bounty' ? [`Sink the ${q.n}`, `A pirate ${SHIPN[q.cls].toLowerCase()}`] : q.t === 'haul' ? [`Mail for ${cap(q.to)}`, 'Sail there and moor'] : q.t === 'hunt' ? [`Kill the ${MONN[q.mt].toLowerCase()}`, 'It has taken three boats'] : [`Dig on ${this.S.world.islands[q.isl].name}`, 'Someone buried something']; }
+  t_contracts(me) { const L = (me.offers || []).map((q, i) => this.row(...this.qtext(q), q.taken ? '<em>Taken</em>' : this.bt(this.gp(q.g), `c|quest|${i}`, me.quests.length >= 3, 'pri'))).join(''); return `<h3>On the board</h3>${L || '<p class="dim">Nothing today.</p>'}<h3>Yours</h3>${me.quests.map((q) => this.row(...this.qtext(q), this.gp(q.g))).join('') || '<p class="dim">None yet. You can carry three.</p>'}`; }
+  t_fort(me, m, c) { const l = this.S.story.fort[c], cost = 220 * (1 + l); return this.row('Harbour guns', l ? `${l} of 3 towers. Each one helps hold this port while you are away.` : 'No towers yet', l < 3 ? this.bt(`${this.gp(cost)} ${ico('wood')}20`, 'c|fort', me.gold < cost || me.wood < 20, 'pri') : '<em>Full</em>'); }
+  p_ship(me, m) {
+    return `<header><div><h2>${me.aboard ? `${esc(m.name)}'s ship` : `Your ${SHIPN[m.cls].toLowerCase()}`}</h2><p>The hold takes ${me.cap} of each</p></div><strong>${this.gp(me.gold)}</strong></header>${this.t_workshop(me, m)}${me.esc.length ? `<h3>Your fleet</h3>${me.esc.map((e) => this.row(esc(e.n), `${SHIPN[e.c]}, hull ${e.h}%`, this.bt('Let go', `c|dismiss|${e.id}`))).join('')}` : ''}${me.quests.length ? `<h3>Contracts</h3>${me.quests.map((q) => this.row(...this.qtext(q), this.gp(q.g))).join('')}` : ''}<h3>What they think of you</h3>${[1, 2, 3].map((f) => `<div class="st bal"><span>${FACN[f]}</span><u><i style="left:${50 + me.rep[f] * 0.46}%;background:${FAC_COLOR[f]}"></i></u><em>${me.rep[f] < -25 ? 'enemy' : me.rep[f] > 25 ? 'friend' : 'wary'}</em></div>`).join('')}`;
+  }
+  p_board(me, m, d) {
+    const o = this.S.ships.get(d.id), a = `c|board|${d.id}|`; return `<header><div><h2>${esc(d.n)}</h2><p>${FACN[o.fac]}, ${SHIPN[o.cls].toLowerCase()}. ${d.w ? 'They have surrendered.' : 'They will fight on deck.'}</p></div></header>${this.row('Take everything', 'Gold, cargo and parts, then she sinks', this.bt('Plunder', a + 'loot', 0, 'pri'))}${this.row('Keep the ship', 'She joins your fleet. Costs 2 crew.', this.bt('Take her', a + 'take', me.crew < 4 || me.esc.length >= 3))}${this.row('Press the crew', 'Half of them sign on with you', this.bt('Press', a + 'press'))}${this.row('Let them go', 'A little gold, and they will remember', this.bt('Spare', a + 'spare'))}`;
+  }
+  p_hail(me, m, d) {
+    const a = `c|hail|${d.id}|`; return `<header><div><h2>${esc(d.n)}</h2><p>${FACN[d.f]}, ${SHIPN[d.c].toLowerCase()}</p></div><strong>${this.gp(me.gold)}</strong></header>${this.row('Hire her guns', 'She sails and fights beside you', this.bt(this.gp(d.hire), a + 'hire', me.gold < d.hire || me.esc.length >= 3, 'pri'))}${this.row('Buy provisions', 'Food and water, 3 gold each', this.bt('Trade', a + 'trade', me.gold < 3))}${this.row('Ask for news', 'They may know an island you do not', this.bt('Ask', a + 'news'))}${this.row('Send a gift', 'Their people will think better of you', this.bt(this.gp(40), a + 'gift', me.gold < 40))}${this.row('Demand their cargo', 'It may work. It may not.', this.bt('Threaten', a + 'threat', 0, 'bad'))}`;
+  }
+
+  // ------------------------------------------------------------ full-screen boxes
+  box(cls, html) { this.modal.className = cls; this.modal.innerHTML = `<div>${html}</div>`; this.modal.hidden = false; }
+  endChoice() { this.box('end', '<img src="assets/p/admiral.webp" alt=""><h2>The Tide Compass</h2><p>It hums in your hand. Below the hull, ten thousand faces are waiting.</p><div class="two"><button data-a="end|break"><b>Break it</b><span>The drowned rest. Their waters are free.</span></button><button data-a="end|keep"><b>Keep it</b><span>The drowned never attack you again. They serve.</span></button></div>'); }
+  settings() { const s = this.app.set, r = (k, n) => `<label class="vol">${n}<input type="range" min="0" max="1" step="0.05" value="${s[k]}" data-set="${k}"></label>`; return r('music', 'Music') + r('sfx', 'Sea and guns') + r('voice', 'Voices'); }
+  keys() { const K = [[`${key('KeyW')} ${key('KeyS')}`, 'sails'], [`${key('KeyA')} ${key('KeyD')}`, 'steer'], ['Mouse', 'aim, left button fires'], ['Right button', 'mortar'], ['1 2 3', 'kind of shot'], [key('KeyE'), 'act'], [key('KeyR'), 'hold to repair'], [key('KeyC'), 'your ship'], [key('KeyM'), 'chart'], ['Wheel', 'zoom'], ['Middle button', 'point something out'], ['Enter', 'chat']]; return `<dl>${K.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`; }
+  menu() { this.box('menu', `<h2>${esc(this.S.save?.name || this.S.worldName || 'Black Tide')}</h2><div class="col"><button class="pri" data-a="x">Back to the sea</button><button data-a="invite">Copy invite link</button><button data-a="full">Full screen</button><button data-a="quit">Save and leave</button></div>${this.settings()}${this.keys()}`); }
+}
