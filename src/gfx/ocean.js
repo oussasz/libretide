@@ -3,7 +3,7 @@ import * as T from '../../vendor/three.module.min.js';
 import { WAVES, WAVE_N, wavePhases, clamp, mulberry, CAPITALS, noise } from '../core.js';
 import { TEX, U } from './mats.js';
 
-const SPAN = 660, N = 250, SHW = 6400;
+const SPAN = 660, N = 250, SHW = 9800;
 export const NG = 14;
 
 // Wind ripples: a tile built from many small real-looking waves. rg = slope, b = height
@@ -26,12 +26,12 @@ export function noiseTex() {
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const p = pts[((cy + j + C) % C) * C + ((cx + i + C) % C)], q = Math.hypot(cx + i + p[0] - u * C, cy + j + p[1] - v * C); if (q < a) { b = a; a = q; } else if (q < b) b = q; }
     d[k] = clamp((f1(u, v) - 0.5) * 1.7 + 0.5, 0, 1) * 255; d[k + 1] = clamp((f2(u + e, v) - h) * 7 + 0.5, 0, 1) * 255; d[k + 2] = clamp((f2(u, v + e) - h) * 7 + 0.5, 0, 1) * 255; d[k + 3] = clamp(1 - (b - a) * 1.5, 0, 1) * 255;
   }
-  const t = new T.DataTexture(d, S, S, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+  const t = new T.DataTexture(d, S, S, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
 
 // Signed distance to every coast, baked once. -20..44 units in one byte.
 function shoreTex(world) {
-  const S = 2048, k = S / SHW, D = new Uint8Array(S * S).fill(255);
+  const S = 3072, k = S / SHW, D = new Uint8Array(S * S).fill(255);
   for (const o of world.islands) {
     const R = o.r * 1.15 + 46, x0 = Math.max(0, Math.floor((o.x - R + SHW / 2) * k)), x1 = Math.min(S - 1, Math.ceil((o.x + R + SHW / 2) * k)), z0 = Math.max(0, Math.floor((o.z - R + SHW / 2) * k)), z1 = Math.min(S - 1, Math.ceil((o.z + R + SHW / 2) * k));
     const n = 256, E = new Float32Array(n + 1); for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI * 2; E[i] = world.edge(o, o.x + Math.cos(a) * 9, o.z + Math.sin(a) * 9); }
@@ -44,11 +44,11 @@ function shoreTex(world) {
 }
 // Distance to the nearest sea border
 function borderTex(world) {
-  const S = 640, D = new Uint8Array(S * S);
+  const S = 900, D = new Uint8Array(S * S);
   for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
     const x = ((i + 0.5) / S - 0.5) * SHW, z = ((j + 0.5) / S - 0.5) * SHW, X = x + (noise(x / 260, z / 260, world.seed + 70) - 0.5) * 240, Z = z + (noise(x / 260, z / 260, world.seed + 71) - 0.5) * 240;
     let a = 1e12, b = 1e12, ia = 0, ib = 0; for (let q = 0; q < CAPITALS.length; q++) { const c = CAPITALS[q], d = (c.x - X) ** 2 + (c.z - Z) ** 2; if (d < a) { b = a; ib = ia; a = d; ia = q; } else if (d < b) { b = d; ib = q; } }
-    let e = (b - a) / (2 * Math.hypot(CAPITALS[ia].x - CAPITALS[ib].x, CAPITALS[ia].z - CAPITALS[ib].z)); const r = Math.hypot(X, Z); e = Math.min(r < 420 ? 420 - r : Math.min(e, r - 420), 60); if (r > 2950) e = 60; D[j * S + i] = clamp(e * 4.25, 0, 255);
+    let e = (b - a) / (2 * Math.hypot(CAPITALS[ia].x - CAPITALS[ib].x, CAPITALS[ia].z - CAPITALS[ib].z)); const r = Math.hypot(X, Z); e = Math.min(r < 420 ? 420 - r : Math.min(e, r - 420), 60); if (r > 4500) e = 60; D[j * S + i] = clamp(e * 4.25, 0, 255);
   }
   const t = new T.DataTexture(D, S, S, T.RedFormat); t.magFilter = t.minFilter = T.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t;
 }
@@ -83,7 +83,7 @@ const FS = `
 #include <shadowmask_pars_fragment>
 ${COMMON}
 uniform sampler2D tNoise, tWake, tBorder, tRip, tFoam, tUnder; uniform vec2 uRes, uWind; uniform vec3 uWakeC, uDeep, uCrest, uSky, uZen, uSun, uAmb, uSunDir; uniform float uSumA, uRain, uNight, uFlash;
-uniform vec4 uG[${NG}]; uniform vec3 uGC[${NG}]; uniform vec3 uTint; uniform float uBorder;
+uniform vec4 uG[${NG}]; uniform vec3 uGC[${NG}]; uniform vec3 uTint, uHaze; uniform float uBorder, uHz;
 varying vec3 vWp; varying float vAmp; varying float vH;
 vec3 sky(vec3 r, vec2 p) { float y = max(r.y, 0.03); vec3 c = mix(uSky, uZen, pow(y, 0.55)); float k = texture2D(tNoise, r.xz / (y + 0.25) * 0.16 + p * 0.0004 + uT * 0.0012).r; return mix(c, uSky * 1.25 + uSun * 0.12, smoothstep(0.42 - uStorm * 0.3, 0.8, k) * 0.75); }
 struct Tx { vec4 n3, n1; vec2 r1, r2, r3; float fA, fB; };
@@ -105,10 +105,12 @@ void main() {
   vec4 n3 = tx.n3, n1 = tx.n1;
   float gust = smoothstep(0.25, 0.75, n3.r) * 0.75 + 0.45; // cat's paws: patches of wind on the water
   vec2 r1 = tx.r1, r2 = tx.r2, r3 = tx.r3;
+  float ds = distance(cameraPosition, vWp), nr = 1.0 / (1.0 + ds * ds * 0.00003); r1 *= mix(0.45, 1.0, nr); r2 *= nr; r3 *= nr; // fine ripples melt together far away
   s += (r1 * 0.42 + (r2 * 0.46 + r3 * 0.42) * gust) * (0.62 + uStorm * 0.75);
   vec2 wu = (p - uWakeC.xy) / uWakeC.z + 0.5; float wk = 0.0, wm = step(0.004, wu.x) * step(wu.x, 0.996) * step(0.004, wu.y) * step(wu.y, 0.996);
   if (wm > 0.0) { float e = 0.0022; vec4 w = texture2D(tWake, wu); wk = w.r; s += vec2(w.g - texture2D(tWake, wu + vec2(e, 0.0)).g, w.g - texture2D(tWake, wu + vec2(0.0, e)).g) * 1.7; }
   if (uRain > 0.01) { for (int k = 0; k < 2; k++) { vec2 c = p * (0.5 + 0.37 * float(k)) + float(k) * 7.3, i = floor(c), f = fract(c) - 0.5; float h = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5), t = fract(uT * 1.4 + h * 7.0), d = length(f - (vec2(fract(h * 17.0), fract(h * 31.0)) - 0.5) * 0.5); s += normalize(f + 0.001) * smoothstep(0.05, 0.0, abs(d - t * 0.4)) * (1.0 - t) * uRain * 0.3; } }
+  s *= mix(0.22, 1.0, 1.0 / (1.0 + ds * ds * 0.000012)); // far water settles into a calm sheet instead of glitter
   vec3 n = normalize(vec3(-s.x, 1.0, -s.y)), V = normalize(cameraPosition - vWp);
   float cr = clamp(vH / uSumA * 0.62 + 0.5, 0.0, 1.0), sh = mix(1.0, getShadowMask(), 0.8), cl = smoothstep(0.38, 0.66, n3.r + uStorm * 0.12), sl = mix(1.0, 0.62, cl * (0.4 + uStorm * 0.4));
   float nl = max(dot(n, uSunDir), 0.0), soft = n1.r;
@@ -133,6 +135,7 @@ void main() {
   col = mix(col, vec3(0.80, 0.85, 0.86) * lit * (0.72 + 0.28 * nl) + gl * 0.5, clamp(fo, 0.0, 1.0) * (0.55 + 0.4 * f));
   col *= 1.0 - uMael * 0.93 * smoothstep(74.0, 12.0, r);
   if (uBorder > 0.0) { float b = texture2D(tBorder, p / ${SHW}.0 + 0.5).r * 60.0; col = mix(col, uTint * (0.25 + lit * 0.4), smoothstep(1.0, 0.4, b) * step(0.5, fract((p.x + p.y) * 0.09)) * uBorder * 0.5); }
+  float hz = ds * uHz; col = mix(uHaze, col, exp(-hz * hz));
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -165,9 +168,9 @@ class Wake { // foam that ships leave behind; scrolls with the camera
 
 export class Ocean {
   constructor(tNoise) {
-    const g = new T.PlaneGeometry(SPAN, SPAN, N, N).rotateX(-Math.PI / 2); this.wake = new Wake(); this.ph = new Float32Array(WAVE_N);
+    const g = new T.PlaneGeometry(SPAN, SPAN, N, N).rotateX(-Math.PI / 2); { const p = g.attributes.position, h = SPAN / 2, w = (v) => { const a = Math.max(0, Math.abs(v) / h - 0.68) / 0.32; return v + Math.sign(v) * a * a * a * 1250; }; for (let i = 0; i < p.count; i++) { p.setX(i, w(p.getX(i))); p.setZ(i, w(p.getZ(i))); } } /* fine water near, a stretched sheet out to the horizon */ this.wake = new Wake(); this.ph = new Float32Array(WAVE_N);
     const V3 = () => new T.Vector3(), C = () => new T.Color(); this.under = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, magFilter: T.LinearFilter, minFilter: T.LinearFilter });
-    this.u = { ...T.UniformsUtils.clone(T.UniformsLib.lights), uT: { value: 0 }, uStorm: { value: 0 }, uMael: { value: 0 }, uW: { value: WAVES.map((w) => new T.Vector3(w.x * w.k, w.z * w.k, w.a)) }, uP: { value: this.ph }, tShore: { value: null }, tBorder: { value: null }, tNoise: { value: tNoise }, tRip: { value: rippleTex() }, tFoam: { value: TEX.foam }, tUnder: { value: this.under.texture }, uRes: { value: new T.Vector2(1, 1) }, uWind: U.uWind, tWake: { value: null }, uWakeC: { value: V3() }, uDeep: { value: C() }, uCrest: { value: C() }, uSky: { value: C() }, uZen: { value: C() }, uSun: { value: C() }, uAmb: { value: C() }, uSunDir: { value: V3() }, uSumA: { value: 1 }, uRain: { value: 0 }, uNight: { value: 0 }, uFlash: { value: 0 }, uG: { value: Array.from({ length: NG }, () => new T.Vector4()) }, uGC: { value: Array.from({ length: NG }, C) }, uTint: { value: new T.Color(1, 0.85, 0.6) }, uBorder: { value: 1 } };
+    this.u = { ...T.UniformsUtils.clone(T.UniformsLib.lights), uT: { value: 0 }, uStorm: { value: 0 }, uMael: { value: 0 }, uW: { value: WAVES.map((w) => new T.Vector3(w.x * w.k, w.z * w.k, w.a)) }, uP: { value: this.ph }, tShore: { value: null }, tBorder: { value: null }, tNoise: { value: tNoise }, tRip: { value: rippleTex() }, tFoam: { value: TEX.foam }, tUnder: { value: this.under.texture }, uRes: { value: new T.Vector2(1, 1) }, uWind: U.uWind, tWake: { value: null }, uWakeC: { value: V3() }, uDeep: { value: C() }, uCrest: { value: C() }, uSky: { value: C() }, uZen: { value: C() }, uSun: { value: C() }, uAmb: { value: C() }, uSunDir: { value: V3() }, uSumA: { value: 1 }, uRain: { value: 0 }, uNight: { value: 0 }, uFlash: { value: 0 }, uG: { value: Array.from({ length: NG }, () => new T.Vector4()) }, uGC: { value: Array.from({ length: NG }, C) }, uTint: { value: new T.Color(1, 0.85, 0.6) }, uBorder: { value: 1 }, uHaze: { value: C() }, uHz: { value: 0 } };
     this.mesh = new T.Mesh(g, new T.ShaderMaterial({ uniforms: this.u, vertexShader: VS, fragmentShader: FS, lights: true })); this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.renderOrder = 2;
   }
   size(w, h) { this.u.uRes.value.set(w, h); this.under.setSize(Math.max(2, Math.round(w * 0.55)), Math.max(2, Math.round(h * 0.55))); }

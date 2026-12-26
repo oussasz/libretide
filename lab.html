@@ -5,7 +5,8 @@ const q = new URLSearchParams(location.search), n = (k) => q.has(k) ? +q.get(k) 
 const S = window.S = new Demo({ x: n('x'), z: n('z'), day: n('day'), storm: n('storm'), mael: n('mael'), cls: n('cls'), fac: n('fac'), more: n('more') });
 for (const m of (q.get('mon') || '').split(',').filter(Boolean)) S.mons.set(+m + 1, { id: +m + 1, type: +m, x: S.x0 + 30 + m * 14, z: S.z0 + 60 - m * 8, rot: 1, st: 1, hp: 1, vis: true });
 const V = window.V = new View(document.getElementById('c')); V.setSession(S); V.H = n('h') ?? 74; let l = performance.now(); window.ms = [];
-if (q.has('fx')) V.focus = { x: n('fx'), z: n('fz') };
+if (q.has("cam")) { V.view = n("cam"); S.my_ = 1; }
+if (q.has("fx")) V.focus = { x: n('fx'), z: n('fz') };
 let k = 0; const f = (now) => { requestAnimationFrame(f); const dt = Math.min(0.05, (now - l) / 1000); l = now; S.update(); const s = S.ships.get(1); if (!q.has('fx')) V.focus = { x: s.x, z: s.z }; if (k++ === 0) V.snap = 1; for (const m of S.mons.values()) { m.x += Math.sin(m.rot) * dt * 8 * (m.type ? 1 : 0); m.z += Math.cos(m.rot) * dt * 8 * (m.type ? 1 : 0); m.rot += dt * 0.25; } const a = performance.now(); V.frame(S, dt); window.ms.push(performance.now() - a, dt * 1000); if (window.ms.length > 400) window.ms.splice(0, 2); };
 requestAnimationFrame(f);
 </script>

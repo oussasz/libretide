@@ -3,8 +3,8 @@ import { World, wrap, lerp, lerpAngle, clamp, weather } from './core.js';
 import { Sim, STEP } from './sim.js';
 import { shipStats, stepShip, CLASSES, TOWER } from './data.js';
 
-const PREFIX = 'blacktide-v1-', NEAR = 480;
-const POS = new Set(['fire', 'hit', 'gnd', 'boom', 'crash', 'slam', 'bite', 'charge', 'white', 'board', 'shard']);
+const PREFIX = 'blacktide-v2-', NEAR = 480;
+const POS = new Set(['fire', 'hit', 'gnd', 'boom', 'crash', 'slam', 'bite', 'charge', 'white', 'board', 'shard', 'cross', 'crowned']);
 
 let peerLib;
 const loadPeer = () => peerLib || (peerLib = new Promise((ok, no) => { if (window.Peer) return ok(window.Peer); const s = document.createElement('script'); s.src = 'vendor/peerjs.min.js'; s.onload = () => ok(window.Peer); s.onerror = () => { peerLib = null; no(new Error('peerjs')); }; document.head.append(s); }));
@@ -33,24 +33,24 @@ export function encodeSnap(sim, me) {
   d.setUint8(o, 1); d.setFloat64(1, sim.t); d.setUint16(9, S.length); d.setUint16(11, M.length); o = 13;
   for (const s of S) {
     const sn = Math.sin(s.rot), cs = Math.cos(s.rot), f = s.vx * sn + s.vz * cs, l = s.vx * cs - s.vz * sn;
-    d.setUint16(o, s.id); d.setInt16(o + 2, s.x * 10); d.setInt16(o + 4, s.z * 10); d.setInt16(o + 6, wrap(s.rot) * 10000); d.setInt8(o + 8, clamp(f * 5, -127, 127)); d.setInt8(o + 9, clamp(l * 5, -127, 127)); d.setInt8(o + 10, clamp(s.w * 60, -127, 127));
+    d.setUint16(o, s.id); d.setInt16(o + 2, s.x * 6); d.setInt16(o + 4, s.z * 6); d.setInt16(o + 6, wrap(s.rot) * 10000); d.setInt8(o + 8, clamp(f * 3.5, -127, 127)); d.setInt8(o + 9, clamp(l * 3.5, -127, 127)); d.setInt8(o + 10, clamp(s.w * 60, -127, 127));
     d.setInt8(o + 11, s.sail); d.setUint8(o + 12, (s.white ? 1 : 0) | (s.dead ? 2 : 0) | (s.fixing ? 4 : 0) | (s.safe > 0 ? 8 : 0)); d.setUint8(o + 13, clamp(Math.ceil((s.hull / s.max) * 250), 0, 250)); d.setUint8(o + 14, s.rig * 250); d.setUint8(o + 15, Math.min(255, s.crew)); d.setInt8(o + 16, s.turn * 100); o += 17;
   }
-  for (const m of M) { d.setUint16(o, m.id); d.setInt16(o + 2, m.x * 10); d.setInt16(o + 4, m.z * 10); d.setInt16(o + 6, wrap(m.rot) * 10000); d.setUint8(o + 8, m.st); d.setUint8(o + 9, clamp((m.hp / m.max) * 250, 0, 250)); d.setUint8(o + 10, 0); o += 11; }
+  for (const m of M) { d.setUint16(o, m.id); d.setInt16(o + 2, m.x * 6); d.setInt16(o + 4, m.z * 6); d.setInt16(o + 6, wrap(m.rot) * 10000); d.setUint8(o + 8, m.st); d.setUint8(o + 9, clamp((m.hp / m.max) * 250, 0, 250)); d.setUint8(o + 10, 0); o += 11; }
   return b;
 }
 export function decodeSnap(b) {
   const d = new DataView(b), r = { t: d.getFloat64(1), S: [], M: [] }, ns = d.getUint16(9), nm = d.getUint16(11); let o = 13;
   for (let i = 0; i < ns; i++, o += 17) {
-    const rot = d.getInt16(o + 6) / 10000, f = d.getInt8(o + 8) / 5, l = d.getInt8(o + 9) / 5, sn = Math.sin(rot), cs = Math.cos(rot), fl = d.getUint8(o + 12);
-    r.S.push({ id: d.getUint16(o), x: d.getInt16(o + 2) / 10, z: d.getInt16(o + 4) / 10, rot, vx: f * sn + l * cs, vz: f * cs - l * sn, w: d.getInt8(o + 10) / 60, sail: d.getInt8(o + 11), white: fl & 1, dead: fl & 2, fixing: fl & 4, safe: fl & 8, hull: d.getUint8(o + 13) / 250, rig: d.getUint8(o + 14) / 250, crew: d.getUint8(o + 15), turn: d.getInt8(o + 16) / 100 });
+    const rot = d.getInt16(o + 6) / 10000, f = d.getInt8(o + 8) / 3.5, l = d.getInt8(o + 9) / 3.5, sn = Math.sin(rot), cs = Math.cos(rot), fl = d.getUint8(o + 12);
+    r.S.push({ id: d.getUint16(o), x: d.getInt16(o + 2) / 6, z: d.getInt16(o + 4) / 6, rot, vx: f * sn + l * cs, vz: f * cs - l * sn, w: d.getInt8(o + 10) / 60, sail: d.getInt8(o + 11), white: fl & 1, dead: fl & 2, fixing: fl & 4, safe: fl & 8, hull: d.getUint8(o + 13) / 250, rig: d.getUint8(o + 14) / 250, crew: d.getUint8(o + 15), turn: d.getInt8(o + 16) / 100 });
   }
-  for (let i = 0; i < nm; i++, o += 11) r.M.push({ id: d.getUint16(o), x: d.getInt16(o + 2) / 10, z: d.getInt16(o + 4) / 10, rot: d.getInt16(o + 6) / 10000, st: d.getUint8(o + 8), hp: d.getUint8(o + 9) / 250 });
+  for (let i = 0; i < nm; i++, o += 11) r.M.push({ id: d.getUint16(o), x: d.getInt16(o + 2) / 6, z: d.getInt16(o + 4) / 6, rot: d.getInt16(o + 6) / 10000, st: d.getUint8(o + 8), hp: d.getUint8(o + 9) / 250 });
   return r;
 }
 
 class Session {
-  constructor() { this.ships = new Map(); this.mons = new Map(); this.items = new Map(); this.time = 0; this.me = null; this.story = null; this.players = []; this.listeners = []; this.input = {}; this.status = 'off'; }
+  constructor() { this.ships = new Map(); this.mons = new Map(); this.items = new Map(); this.time = 0; this.me = null; this.story = null; this.players = []; this.board = []; this.evn = null; this.listeners = []; this.input = {}; this.status = 'off'; }
   on(f) { this.listeners.push(f); }
   fire(e) { for (const f of this.listeners) f(e); }
   get mael() { return this.story && (this.story.step === 6 || this.story.step === 7) ? 1 : 0; }
@@ -58,13 +58,14 @@ class Session {
   get my() { return this.me && this.ships.get(this.me.sid); }
   apply(e) { // events that change the view itself
     const v = e.m;
-    if (e.k === 's+') { const s = this.ships.get(v.id) || { x: 0, z: 0, rot: 0, vx: 0, vz: 0, w: 0, turn: 0, hull: 1, rig: 1, crew: 1, sail: 0, buf: [], vis: false }; Object.assign(s, v, { ver: (s.ver || 0) + 1 }); s.st = v.cls === TOWER ? null : shipStats(v.cls, v.fit, v.broken); this.ships.set(v.id, s); }
+    if (e.k === 's+') { const s = this.ships.get(v.id) || { x: 0, z: 0, rot: 0, vx: 0, vz: 0, w: 0, turn: 0, hull: 1, rig: 1, crew: 1, sail: 0, buf: [], vis: false }; Object.assign(s, v, { ver: (s.ver || 0) + 1 }); s.st = v.cls === TOWER ? null : shipStats(v.cls, v.fit, v.broken, v.up); this.ships.set(v.id, s); }
     else if (e.k === 's-') this.ships.delete(e.id);
     else if (e.k === 'm+') this.mons.set(v.id, { x: 0, z: 0, rot: 0, st: 0, hp: 1, buf: [], ...v });
     else if (e.k === 'm-') this.mons.delete(e.id);
     else if (e.k === 'i+') this.items.set(v.id, v);
     else if (e.k === 'i-') this.items.delete(e.id);
     else if (e.k === 'story') this.story = e.s;
+    else if (e.k === 'ev') this.evn = e.s;
   }
   handle(e) { if (e.k === 'm-' && !e.x) { const m = this.mons.get(e.id); if (m) { e.x = m.x; e.z = m.z; } } if (e.k === 'sink') { const s = this.ships.get(e.id); if (s) s.sunk = performance.now(); } this.apply(e); this.fire(e); }
 }
@@ -118,8 +119,8 @@ export class HostSession extends Session {
     if (this.acc < STEP) return; this.sim.setInput(this.pid, this.input); let n = 0; while (this.acc >= STEP && n++ < 45) { this.acc -= STEP; this.sim.step(STEP); this.snapT += STEP; this.meT += STEP; this.plT += STEP; this.saveT += STEP; this.bakT += STEP; }
     this.flush();
     if (this.snapT > 0.08) { this.snapT = 0; for (const l of this.links.values()) { const p = l.pid && this.sim.players.get(l.pid); if (p?.ship) l.send(encodeSnap(this.sim, p)); } }
-    if (this.meT > 0.15) { this.meT = 0; this.me = this.sim.priv(this.p); for (const l of this.links.values()) { const p = l.pid && this.sim.players.get(l.pid); if (!p?.ship) continue; const j = JSON.stringify({ k: 'me', d: this.sim.priv(p) }); if (j !== l.lastMe) { l.lastMe = j; l.send(j); } if (l.key.startsWith('bc') && now - l.seen > 6000) this.drop(l); } }
-    if (this.plT > 0.5) { this.plT = 0; this.players = [...this.sim.players.values()].map((p) => ({ pid: p.pid, n: p.r.name, c: p.r.color, x: Math.round(p.ship.x), z: Math.round(p.ship.z), sid: p.ship.id, ab: p.aboard || '' })); const j = JSON.stringify({ k: 'pl', l: this.players }); for (const l of this.links.values()) if (l.pid) l.send(j); }
+    if (this.meT > 0.15) { this.meT = 0; this.me = this.sim.priv(this.p); for (const l of this.links.values()) { const p = l.pid && this.sim.players.get(l.pid); if (!p?.ship) continue; const j = JSON.stringify({ k: 'me', d: this.sim.priv(p) }); if (j !== l.lastMe) { l.lastMe = j; l.send(j); } if (l.key.startsWith('bc') && now - l.seen > 15000) this.drop(l); } }
+    if (this.plT > 0.5) { this.plT = 0; this.players = [...this.sim.players.values()].map((p) => ({ pid: p.pid, n: p.r.name, c: p.r.color, x: Math.round(p.ship.x), z: Math.round(p.ship.z), sid: p.ship.id, cls: p.ship.cls, ab: p.aboard || '' })); this.board = this.sim.board9(); this.evn = this.sim.evState(); const j = JSON.stringify({ k: 'pl', l: this.players, b: this.board, e: this.evn }); for (const l of this.links.values()) if (l.pid) l.send(j); }
     if (this.saveT > 12) this.persist();
     if (this.bakT > 60 || [...this.links.values()].some((l) => l.bak === 1)) { this.bakT = 0; const j = JSON.stringify({ k: 'sv', g: this.sim.save() }); for (const l of this.links.values()) if (l.pid) { l.bak = 2; l.send(j); } }
   }
@@ -153,11 +154,13 @@ export class GuestSession extends Session {
   welcome(d) {
     this.seed = d.seed; this.worldName = d.name; this.world = new World(d.seed); this.story = d.story; this.me = d.me; this.time = d.t; this.off = d.t - performance.now() / 1000; this.status = 'online';
     for (const m of d.ships) this.apply({ k: 's+', m }); for (const m of d.mons) this.apply({ k: 'm+', m }); for (const m of d.items) this.items.set(m.id, m); this.heard = performance.now(); this.pend = []; if (d.fresh) this.pend.push({ k: 'dlg', id: d.story.step === 0 ? 'intro' : 'late' });
+    // looking at another tab: drop the sails, stay aboard
+    try { this.tick = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),1500)'], { type: 'text/javascript' }))); this.tick.onmessage = () => { if (this.closed || performance.now() - this.inT < 1200) return; this.link?.send(JSON.stringify({ k: 'in', i: { ...this.input, turn: 0, sail: 0, fire: 0, mort: 0, run: 0 } })); if (performance.now() - this.heard > 20000) this.lost(); }; } catch { /* timers will do */ }
   }
-  lost() { if (this.closed) return; this.closed = true; this.fire({ k: 'lost' }); }
+  lost() { if (this.closed) return; this.closed = true; this.tick?.terminate(); this.fire({ k: 'lost' }); }
   recv(d) {
     this.heard = performance.now();
-    if (d.k === 'ev') for (const e of d.l) this.handle(e); else if (d.k === 'me') this.me = d.d; else if (d.k === 'pl') this.players = d.l;
+    if (d.k === 'ev') for (const e of d.l) this.handle(e); else if (d.k === 'me') this.me = d.d; else if (d.k === 'pl') { this.players = d.l; this.board = d.b || []; this.evn = d.e; }
     else if (d.k === 'sv') { this.backup = d.g; store.put(d.g, 'guest'); } else if (d.k === 'png') this.rtt = lerp(this.rtt, (performance.now() - d.t) / 1000, 0.3); else if (d.k === 'end') this.lost();
   }
   snap(b) {
@@ -179,14 +182,14 @@ export class GuestSession extends Session {
     if (this.closed) return; this.time = now / 1000 + this.off; const rt = this.time - 0.14;
     for (const v of this.ships.values()) v.vis = v.seen >= this.snapN - 6 && this.sample(v, rt); for (const v of this.mons.values()) v.vis = v.seen >= this.snapN - 6 && this.sample(v, rt);
     const m = this.my;
-    if (m && this.me.helm && !m.dead && m.buf.length && m.st) {
+    if (m && this.me.helm && !this.me.auto && !m.dead && m.buf.length && m.st) {
       let P = this.pred; if (!P) { const q = m.buf.at(-1); P = this.pred = { cls: m.cls, x: q.x, z: q.z, rot: q.rot, vx: q.vx, vz: q.vz, w: q.w, rig: 1, slow: 1, px: q.x, pz: q.z, prot: q.rot }; }
-      P.rig = m.rig; this.pacc += dt; const e = this.env(P.x, P.z); while (this.pacc >= STEP) { this.pacc -= STEP; P.px = P.x; P.pz = P.z; P.prot = P.rot; stepShip(P, { turn: this.input.turn || 0, sail: this.input.sail || 0 }, m.st, e, this.world, STEP); }
+      P.rig = m.rig; P.fast = this.me.fast || 1; this.pacc += dt; const e = this.env(P.x, P.z); while (this.pacc >= STEP) { this.pacc -= STEP; P.px = P.x; P.pz = P.z; P.prot = P.rot; stepShip(P, { turn: this.input.turn || 0, sail: this.input.sail || 0 }, m.st, e, this.world, STEP); }
       const a = this.pacc / STEP; m.x = lerp(P.px, P.x, a); m.z = lerp(P.pz, P.z, a); m.rot = lerpAngle(P.prot, P.rot, a); m.vx = P.vx; m.vz = P.vz; m.w = P.w; m.sail = this.input.sail || 0; m.turn = this.input.turn || 0; m.vis = true;
     } else this.pred = null;
     if (now - this.inT > 45) { this.inT = now; this.link?.send(JSON.stringify({ k: 'in', i: this.input })); if (now - (this.pt || 0) > 2000) { this.pt = now; this.link?.send(JSON.stringify({ k: 'png', t: now })); } }
     if (now - this.heard > 12000) this.lost();
   }
-  close() { this.closed = true; if (this.bye) removeEventListener('pagehide', this.bye); try { this.link?.close(); } catch { /* gone */ } setTimeout(() => { this.bc?.close(); this.peer?.destroy(); }, 100); }
+  close() { this.closed = true; this.tick?.terminate(); if (this.bye) removeEventListener('pagehide', this.bye); try { this.link?.close(); } catch { /* gone */ } setTimeout(() => { this.bc?.close(); this.peer?.destroy(); }, 100); }
 }
 void CLASSES;

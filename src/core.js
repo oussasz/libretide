@@ -104,6 +104,7 @@ export function weather(x, z, t, seed, story = 0) {
 
 // ---------------------------------------------------------------- islands
 const N1 = ['Salt', 'Raven', 'Three Teeth', 'Moon', 'Gallows', 'Saffron', 'Parrot', 'Widows', 'Bone', 'Amber', 'Gull', 'Shark', 'Lemon', 'Moray', 'Silence', 'Cinnamon', 'Turtle', 'Wreckers', 'Powder', 'Star', 'Otter', 'Wind', 'Oath', 'Rum', 'Siren', 'Foam', 'Owl', 'Rope', 'Ink', 'Viper'];
+const N2 = ['Hangman', 'Black Pearl', 'Coral', 'Lantern', 'Tempest', 'Serpent', 'Marlin', 'Doubloon', 'Sextant', 'Kings', 'Queens', 'Ember', 'Frost', 'Drift', 'Anchor', 'Cutlass', 'Pelican', 'Mermaid', 'Storm', 'Thunder', 'Hermit', 'Golden', 'Silver', 'Broken', 'Hidden', 'Forgotten', 'Last', 'First', 'Long', 'Crooked', 'Copper', 'Saint', 'Devils', 'Angels', 'Whale', 'Barnacle', 'Compass', 'Lost', 'Wild', 'Quiet'];
 const N0 = ['Isle', 'Cape', 'Cay', 'Point', 'Cove'];
 
 // Capitals. Each one rules a stretch of sea. fac: see FAC in data.js; boss = story shard guardian.
@@ -122,19 +123,34 @@ export const CAPITALS = [
   { x: -2120, z: -340, fac: 4, name: 'Mothermist', r: 88, boss: 'mist' },
   { x: -2040, z: 760, fac: 1, name: 'Reedwharf', r: 68 },
   { x: 80, z: -1080, fac: 2, name: 'Eye of the Deep', r: 62, boss: 'deep' },
+  // the outer sea (always append: saves refer to capitals by index)
+  { x: 960, z: 3520, fac: 1, name: 'Coral Throne', r: 82 },
+  { x: -1250, z: 3480, fac: 3, name: 'Smugglers Rest', r: 72 },
+  { x: 3150, z: 2150, fac: 2, name: 'Sunwatch', r: 78 },
+  { x: 3820, z: -250, fac: 3, name: 'Cinder Gate', r: 84 },
+  { x: 2850, z: -2650, fac: 2, name: 'Frostholm', r: 80 },
+  { x: 250, z: -3720, fac: 1, name: 'Last Light', r: 76 },
+  { x: -2700, z: -2750, fac: 4, name: 'Hollow Bay', r: 78 },
+  { x: -3850, z: -120, fac: 4, name: 'Widowmere', r: 80 },
+  { x: -3150, z: 2250, fac: 1, name: 'Lantern Cay', r: 74 },
 ];
-export const WORLD_R = 3000;
+export const OLD_CAPS = 14; // the first fourteen came with the first charts
+export const WORLD_R = 4600, EDGE = WORLD_R - 180;
+export const LAND = ['lighthouse', 'wreck', 'temple', 'arch', 'fort']; // what stands on the odd island
+export const LANDN = ['The lighthouse', 'The wreck', 'The drowned temple', 'The stone arch', 'The broken fort'];
 
+const PIER = [[-2, 2, -8, 14], [-6, 6.2, 11.8, 15.6], [-4.5, -2, 5, 9], [2, 4.6, 3.6, 7.4]]; // deck, head, and the two boats tied to it
 export class World {
   constructor(seed) {
     this.seed = seed;
     const R = mulberry(seed);
     this.islands = [];
     this.grid = new Map();
-    CAPITALS.forEach((c, i) => {
+    const port = (c, i) => {
       const a = Math.atan2(-c.x, -c.z) + (R() - 0.5) * 0.9; // dock faces roughly inwards
       this.add({ x: c.x, z: c.z, r: c.r, name: c.name, cap: i, a, h: c.boss === 'fire' ? 46 : c.boss === 'ice' ? 34 : 13 });
-    });
+    };
+    this.ports = []; CAPITALS.slice(0, OLD_CAPS).forEach(port);
     let tries = 0, n = 0; const names = new Set();
     while (n < 74 && tries++ < 6000) {
       const a = R() * TAU, d = 480 + Math.sqrt(R()) * 2350, r = 20 + R() * R() * 46;
@@ -155,12 +171,26 @@ export class World {
       this.add({ x, z, r, rock: 1, a: 0, h: b === 1 ? r * 0.7 : r * (0.8 + R()) });
       n++;
     }
+    // the outer ring
+    CAPITALS.slice(OLD_CAPS).forEach((c, i) => port(c, i + OLD_CAPS));
+    const free = (x, z, r, gap) => !this.islands.some((o) => Math.hypot(o.x - x, o.z - z) < (o.r + r) * 1.3 + gap);
+    for (n = 0, tries = 0; n < 78 && tries++ < 6000;) {
+      const a = R() * TAU, d = Math.sqrt(R() * (4330 ** 2 - 2880 ** 2) + 2880 ** 2), r = 24 + R() * R() * 56, x = Math.cos(a) * d, z = Math.sin(a) * d; if (!free(x, z, r, 110)) continue;
+      let name, k = 0; do name = `${N2[(R() * N2.length) | 0]} ${N0[(R() * 5) | 0]}`; while (names.has(name) && k++ < 40);
+      names.add(name); this.add({ x, z, r, name, a: R() * TAU, h: 6 + R() * r * 0.5 }); n++;
+    }
+    for (n = 0, tries = 0; n < 130 && tries++ < 8000;) {
+      const a = R() * TAU, d = Math.sqrt(R() * (4350 ** 2 - 2850 ** 2) + 2850 ** 2), x = Math.cos(a) * d, z = Math.sin(a) * d, b = biomeAt(x, z, seed); if (b === 0 && R() > 0.3) continue;
+      const r = b === 1 ? 6 + R() * 16 : 4 + R() * 9; if (!free(x, z, r, 45)) continue; this.add({ x, z, r, rock: 1, a: 0, h: b === 1 ? r * 0.7 : r * (0.8 + R()) }); n++;
+    }
+    // landmarks: one island in three has something worth sailing to
+    const Q = mulberry(seed + 4242); for (const o of this.islands) if (!o.rock && o.cap === undefined && o.r > 24 && Q() < 0.4) o.lm = LAND[(Q() * LAND.length) | 0];
     this.neighbours = this.computeNeighbours();
   }
   add(o) {
     o.id = this.islands.length; o.seed = (this.seed + o.id * 131) | 0; o.biome = biomeAt(o.x, o.z, this.seed);
     if (o.cap === 5) o.biome = 2; if (o.cap === 8) o.biome = 1; if (o.cap === 11 || o.cap === 10) o.biome = 3; if (o.cap === 0) o.biome = 0;
-    this.islands.push(o);
+    this.islands.push(o); if (o.cap !== undefined) this.ports[o.cap] = o;
     const m = o.r * 1.15 + 90;
     for (let gx = Math.floor((o.x - m) / 200); gx <= Math.floor((o.x + m) / 200); gx++)
       for (let gz = Math.floor((o.z - m) / 200); gz <= Math.floor((o.z + m) / 200); gz++) {
@@ -200,6 +230,22 @@ export class World {
     if (o._dock) return o._dock;
     const s = Math.sin(o.a), c = Math.cos(o.a), e = this.edge(o, o.x + s, o.z + c);
     return (o._dock = { x: o.x + s * (e + 12), z: o.z + c * (e + 12), sx: o.x + s * e, sz: o.z + c * e, tx: o.x + s * (e - 19), tz: o.z + c * (e - 19), a: o.a });
+  }
+  // Solid timber: the pier and its T-head, in pier space (u across, v seaward). Returns how far a point has to be pushed out.
+  pier(x, z, m, out) {
+    const L = this.near(x, z);
+    for (let i = 0; i < L.length; i++) {
+      const o = L[i]; if (o.cap === undefined) continue; const D = this.dock(o), dx = x - D.sx, dz = z - D.sz; if (dx * dx + dz * dz > 900) continue;
+      const s = D.ps ??= Math.sin(D.a), c = D.pc ??= Math.cos(D.a), u = dx * c - dz * s, v = dx * s + dz * c;
+      let best = 0, nu = 0, nv = 0;
+      for (const b of PIER) {
+        const qu = clamp(u, b[0], b[1]), qv = clamp(v, b[2], b[3]), eu = u - qu, ev = v - qv, e = Math.hypot(eu, ev); if (e >= m) continue;
+        let p, a, h; if (e > 1e-4) { p = m - e; a = eu / e; h = ev / e; } else { const k = [u - b[0], b[1] - u, b[3] - v], j = k.indexOf(Math.min(...k)); p = k[j] + m; a = [-1, 1, 0][j]; h = j === 2 ? 1 : 0; }
+        if (p > best) { best = p; nu = a; nv = h; }
+      }
+      if (best) { out.x = nu * c + nv * s; out.z = -nu * s + nv * c; out.p = best; return true; }
+    }
+    return false;
   }
   // Which capital rules this water. The borders wobble like a hand-drawn chart.
   zone(x, z) {

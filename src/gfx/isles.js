@@ -4,7 +4,7 @@ import { Mesher } from './mesher.js';
 import { M, TEX, dress } from './mats.js';
 import { flagGeo, waveFlag, flagMat } from './flags.js';
 import { lookOf, POSE } from './people.js';
-import { clamp, noise, smooth, fbm } from '../core.js';
+import { clamp, noise, smooth, fbm, mulberry } from '../core.js';
 export { flagGeo, waveFlag };
 
 // sand, ground, rock tints; g = ground picture (0 undergrowth, 1 sand-like: snow or ash)
@@ -53,7 +53,7 @@ function plants(g, w, o) {
   const B = o.biome, R = g.R, cap = o.cap !== undefined, D = cap && w.dock(o), P = PAL[B], n = o.rock ? 0 : Math.min(250, Math.round(o.r * o.r * 0.085 * [1, 0.7, 0.4, 0.8, 1][B])), rk = P.r;
   for (let i = 0, k = 0; k < n && i < n * 6; i++) {
     const a = R() * 6.283, d = Math.sqrt(R()) * o.r * 1.1, x = o.x + Math.sin(a) * d, z = o.z + Math.cos(a) * d, h = w.height(o, x, z), nn = noise(x / 16, z / 16, o.seed + 6); if (h < 1.1 || (h > 1.9 && nn < 0.36)) continue;
-    if (cap && Math.hypot(x - D.tx, z - D.tz) < 27) continue; if (o.cap === 5 && d < o.r * 0.34) continue;
+    if (cap && Math.hypot(x - D.tx, z - D.tz) < 27) continue; if (o.at && Math.hypot(x - o.x - o.at.x, z - o.z - o.at.z) < o.at.r) continue; if (o.cap === 5 && d < o.r * 0.34) continue;
     k++; g.at(x - o.x, h - 0.1, z - o.z, R() * 6.3, 0.8 + R() * 0.55); const q = R();
     if (B === 0) h < 3.2 ? (q < 0.75 ? palm(g, 6.5 + R() * 3) : bush(g, 1.3, [1, 1, 0.8])) : q < 0.5 ? leafy(g, 6.5) : q < 0.72 ? palm(g, 7.5 + R() * 2.5) : q < 0.93 ? bush(g, 1.7, [0.9, 1, 0.8]) : boulder(g, 1.2, rk);
     else if (B === 1) q < 0.82 ? spruce(g, 7.5) : boulder(g, 1.5, [1.1, 1.2, 1.35]); else if (B === 2) q < 0.55 ? dead(g, 5.5, '#1f1a18') : boulder(g, 1.6, [0.2, 0.18, 0.18]);
@@ -86,6 +86,36 @@ function town(g, w, o) { // laid out along the pier: -z local = inland
   return { glow, folk, flag: [f[0], fh + 11.8, f[1]] };
 }
 
+// ---------------------------------------------------------------- places worth the detour
+export function lmSpot(w, o) { // where on the island the landmark stands, and which way it faces
+  const R = mulberry(o.seed * 7 + 5), a = R() * 6.283, sn = Math.sin(a), cs = Math.cos(a); if (o.lm === 'wreck' || o.lm === 'arch') { const e = w.edge(o, o.x + sn * 9, o.z + cs * 9) - (o.lm === 'wreck' ? 2 : 5); return { x: sn * e, z: cs * e, a: a + (o.lm === 'wreck' ? 1.1 : 0), r: 11, y: o.lm === 'wreck' ? 0 : -1.5 }; }
+  let b = { x: 0, z: 0, h: -9 }; for (let i = 0; i < 30; i++) { const q = R() * 6.283, d = R() * o.r * 0.6, x = Math.sin(q) * d, z = Math.cos(q) * d, h = w.height(o, o.x + x, o.z + z) - d * 0.03; if (h > b.h) b = { x, z, h }; } return { x: b.x, z: b.z, a: Math.atan2(b.x, b.z) + 0.3, r: o.lm === 'lighthouse' ? 7 : 13, y: Math.max(1, w.height(o, o.x + b.x, o.z + b.z)) };
+}
+function landmark(g, w, o) {
+  const P = o.at, R = g.R, B = o.biome, W = [[1.9, 1.8, 1.6], [1.35, 1.4, 1.5], [0.75, 0.68, 0.66], [1.05, 1.05, 0.9], [1.5, 1.42, 1.25]][B], glow = [], G = (x, y, z, big) => { const c = Math.cos(P.a), s = Math.sin(P.a); glow.push({ x: o.x + P.x + c * x + s * z, y: P.y + y, z: o.z + P.z - s * x + c * z, big }); }, st = (k = 1) => { g.use('stone'); g.k.setRGB(W[0] * k, W[1] * k, W[2] * k); return g; }; g.at(P.x, P.y, P.z, P.a);
+  if (o.lm === 'lighthouse') {
+    st(0.75).lathe(0, -3, 0, [[3.7, 0], [3.5, 3.4], [3.1, 3.7], [0.1, 3.7]], 20, 3); st().lathe(0, 0.6, 0, [[2.6, 0], [2.2, 5], [1.9, 10], [1.7, 15], [2.3, 15.5], [2.3, 15.9], [0.01, 15.9]], 20, 3); g.use('stone'); g.k.setRGB(1.1, 0.34, 0.26); for (const y of [4.2, 10.2]) g.lathe(0, 0.6 + y, 0, [[2.29 - (y - 4.2) * 0.058, 0], [2.14 - (y - 4.2) * 0.05, 2.6]], 20, 3); g.use('iron', '#22201d'); for (const h of [16.9, 17.5]) g.ring(0, h, 0, 2.2, 0.04, 20, 4); for (let i = 0; i < 12; i++) { const a = i * 0.5236; g.bar([Math.cos(a) * 2.2, 16.4, Math.sin(a) * 2.2], [Math.cos(a) * 2.2, 17.5, Math.sin(a) * 2.2], 0.035, 0.035, 4); if (i % 2) g.bar([Math.cos(a) * 1.12, 16.4, Math.sin(a) * 1.12], [Math.cos(a) * 1.12, 18.9, Math.sin(a) * 1.12], 0.05, 0.05, 4); }
+    g.use('glass', '#ffd48a').lathe(0, 16.5, 0, [[1.05, 0], [1.05, 2.4]], 12); g.use('iron', '#4a2b22').lathe(0, 18.8, 0, [[1.6, 0], [1.1, 0.8], [0.3, 1.5], [0.05, 1.7], [0.02, 3]], 14); g.use('wood').tint('#5a4330', 0, 2).box(0, 0.6, 2.55, 1.1, 2.1, 0.2); G(0, 17.6, 0, 1);
+  } else if (o.lm === 'fort') {
+    const tower = (x, z, h, r) => { st(0.9).lathe(x, -3, z, [[r * 1.15, 0], [r, 3.6], [r * 0.94, h + 3], [r * 1.12, h + 3.3], [r * 1.12, h + 3.9], [0.01, h + 3.9]], 16, 3); for (let i = 0; i < 10; i++) { if (R() < 0.3) continue; const a = i * 0.6283; st(0.85 + R() * 0.2).box(x + Math.cos(a) * r, h + 0.8, z + Math.sin(a) * r, 0.9, 0.9 + R() * 0.4, 0.9, 3); } }; tower(-7, -6, 7, 2.6); tower(7, -6, 4.2, 2.6); tower(-7, 6, 5, 2.4); tower(7, 6, 2, 2.4);
+    for (const [x0, z0, x1, z1, k] of [[-7, -6, 7, -6, 1], [-7, 6, -7, -6, 1], [7, -6, 7, 6, 0.6], [-7, 6, -2.2, 6, 0.9], [2.4, 6, 7, 6, 0.5]]) { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 1.5); for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, h = 3.6 * k * (0.75 + R() * 0.45); st(0.8 + R() * 0.22).box(x0 + (x1 - x0) * u, -2.5, z0 + (z1 - z0) * u, x0 === x1 ? 1.3 : 1.62, h + 2.5, x0 === x1 ? 1.62 : 1.3, 3); } }
+    for (const x of [-3.5, 0, 3.5]) { g.use('iron', '#1d1c1b').tube([[x, 1.3, -3.4], [x, 1.35, -4.6], [x, 1.45, -6.6]], [0.34, 0.3, 0.23], 10); g.use('wood').tint('#54412d', 0.2, 2).box(x, 0.1, -3.9, 0.9, 0.9, 1.7); } for (let i = 0; i < 9; i++) st(0.8).box((R() - 0.5) * 15, -0.2, 4 + R() * 7, 0.6 + R(), 0.5 + R() * 0.6, 0.6 + R(), 3); G(0, 2.5, 2);
+  } else if (o.lm === 'temple') {
+    for (let i = 0; i < 3; i++) st(0.85 + i * 0.05).box(0, -3 + i * 0.55, 0, 15 - i * 1.7, 3, 19 - i * 1.7, 4); const y = 1.1; for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { const h = R() < 0.55 ? 6.2 : 1.6 + R() * 3; st(0.95 + R() * 0.12).lathe(s * 4.4, y, -6.4 + i * 3.2, [[0.95, 0], [0.95, 0.3], [0.68, 0.45], [0.58, h]], 14, 2); if (h > 6) st().box(s * 4.4, y + h, -6.4 + i * 3.2, 1.7, 0.45, 1.7, 3); } for (const s of [-1, 1]) st(0.9).box(s * 4.4, y + 6.6, -4.8, 1.5, 0.9, 5, 3); g.at(P.x, P.y, P.z, P.a, 1, 0, 0); g.tube([[-2.5, y + 0.5, 6], [2.2, y + 0.55, 8.2]], 0.6, 12, 2);
+    st(0.7).box(0, y, -5.4, 2.6, 1.3, 2, 3); st(0.75).lathe(0, y + 1.3, -5.4, [[0.95, 0], [0.8, 1.6], [1.15, 2.6], [0.5, 3.3], [0.01, 3.3]], 12, 2).ball(0, y + 5.1, -5.4, 0.62, 0.8, 0.66, 12, 9); g.use('glass', '#7ff0dc').ball(0, y + 1.5, -3.7, 0.3, 0.3, 0.3, 10, 7); G(0, y + 2.4, -3.4, 1);
+  } else if (o.lm === 'arch') {
+    const n = 15, s = (o.seed * 31) | 0; g.use('rock'); const k = B === 1 ? [1.1, 1.2, 1.35] : PAL[B].r; g.k.setRGB(...k); g.grid(16, n * 2, (u, v) => { const t = v * Math.PI, c = [Math.cos(t) * 9.5, Math.sin(t) * 13.5 - 1.5, Math.sin(v * 9) * 0.7], d = [Math.cos(t), Math.sin(t) * 1.2], a = -u * 6.2832, q = noise(Math.cos(a) * 1.6 + 9 + v * 9, Math.sin(a) * 1.6 + 9, s), r = (2 + 2.6 * Math.pow(Math.abs(Math.cos(t)), 1.6)) * (0.7 + 0.7 * (Math.round(q * 5) / 5) * 0.6 + q * 0.35); return [c[0] + d[0] * Math.cos(a) * r, c[1] + d[1] * Math.cos(a) * r, c[2] + Math.sin(a) * r * 1.15]; }, (u, v) => [u * 3.4, v * 7]);
+    for (let i = 0; i < 6; i++) { g.at(P.x, P.y, P.z, P.a); const x = (i % 2 ? 1 : -1) * (8 + R() * 4), z = (R() - 0.5) * 9; const c = Math.cos(P.a), q = Math.sin(P.a); g.at(P.x + c * x + q * z, 0, P.z - q * x + c * z, R() * 6, 0.8 + R()); boulder(g, 1.6, k); }
+  } else { // the bones of a big ship, driven up the beach
+    g.at(P.x, 1.1, P.z, P.a, 1, -0.09, 0.3); const L = 26, bw = (t) => 3.9 * Math.pow(Math.max(0, 1 - t * t * 0.93), 0.55), hh = (t) => 3.4 + t * t * 1.9; g.use('wood').tint('#5b4b3a', 0.2, 2.5); g.tube([[0, -1.9, -L / 2], [0, -2.1, 0], [0, -1.8, L / 2 - 2], [0, 0.6, L / 2 + 0.6], [0, 3.6, L / 2 + 2.2]], [0.3, 0.34, 0.32, 0.28, 0.2], 8, 2);
+    for (let i = 0; i < 15; i++) { const t = (i / 14) * 2 - 1, z = (t * L) / 2, b = bw(t); for (const s of [-1, 1]) { const top = R() < 0.35 ? 0.45 + R() * 0.3 : 1, p = []; for (let k = 0; k <= 5; k++) { const u = (k / 5) * top; p.push([s * b * Math.pow(Math.sin(Math.min(1, u * 1.15) * 1.5708), 0.7), -2 + hh(t) * u * u * 1.0 + u * 0.7, z]); } g.tint('#6a5844', 0.35, 2.5).tube(p, [0.2, 0.2, 0.19, 0.17, 0.15, 0.12], 6, 2, true); } }
+    for (const s of [-1, 1]) for (let r = 0; r < 7; r++) { const u = 0.25 + r * 0.11, a = -1 + R() * 0.5, b = s > 0 ? 0.1 + R() * 0.6 : 0.7 + R() * 0.25; if (R() < 0.15) continue; g.tint('#75614a', 0.4, 2.5).grid(8, 1, (x, y) => { const t = a + (b - a) * x, q = u + y * 0.1 * s * (s > 0 ? 1 : -1), z = (t * L) / 2; return [s * (bw(t) * Math.pow(Math.sin(Math.min(1, q * 1.15) * 1.5708), 0.7) + 0.16), -2 + hh(t) * q * q + q * 0.7, z]; }, (x, y) => [y * 0.4, x * 5]); g.grid(8, 1, (x, y) => { const t = a + (b - a) * (1 - x), q = u + y * 0.1, z = (t * L) / 2; return [s * (bw(t) * Math.pow(Math.sin(Math.min(1, q * 1.15) * 1.5708), 0.7) + 0.13), -2 + hh(t) * q * q + q * 0.7, z]; }, (x, y) => [y * 0.4, x * 5]); }
+    g.tint('#6b5741', 0.2, 2.2); for (let i = 0; i < 12; i++) if (R() < 0.7) g.box((R() - 0.5) * 0.8, 0.6 + R() * 0.06, -10 + i * 0.62, 6 - R() * 2, 0.12, 0.5); g.tint('#6f5b44', 0, 2.5).tube([[0, -1.5, 2], [0.5, 5, 1.2], [1.1, 10.5, 0.2]], [0.36, 0.3, 0.22], 9, 2); g.tube([[-4.6, 7.4, 1.6], [0.6, 7.7, 0.4], [4.4, 6.2, -0.6]], [0.09, 0.15, 0.09], 7, 2);
+    g.use('sail', '#a89c84'); const rag = (u, v) => [-4.2 + u * 8.2, 7.3 - u * 0.9 - v * (3 + Math.sin(u * 9) * 1.2 + (u > 0.6 ? 1.6 : 0)), 0.9 - u * 1.2 + Math.sin(v * 2.4 + u * 3) * 0.5]; g.grid(12, 5, rag, (u, v) => [u * 3, v * 1.5]); g.grid(12, 5, (u, v) => rag(1 - u, v), (u, v) => [u * 3, v * 1.5]); G(0, 3, 0);
+  }
+  g.at(); return glow;
+}
+
 export class Isles {
   constructor(scene) { this.scene = scene; this.live = new Map(); }
   setWorld(w) { for (const v of this.live.values()) this.kill(v); this.live.clear(); this.w = w; }
@@ -94,7 +124,7 @@ export class Isles {
     let b = null, bd = R; for (const o of this.w.islands) { const d = Math.hypot(o.x - x, o.z - z) - o.r, v = this.live.get(o.id); if (!v && d < R) { if (all) this.live.set(o.id, this.make(o)); else if (d < bd) { bd = d; b = o; } } else if (v && d > R + 160) { this.kill(v); this.live.delete(o.id); } } if (b) this.live.set(b.id, this.make(b));
   }
   make(o) {
-    const g = new Mesher(o.seed + 9); let q = null; plants(g, this.w, o); if (o.cap !== undefined) q = town(g, this.w, o); const grp = g.group({ under: ['rock', 'wood'] }), v = { o, grp, glow: q?.glow || [], folk: q?.folk || [] }; grp.position.set(o.x, 0, o.z);
+    const g = new Mesher(o.seed + 9); let q = null; if (o.lm) o.at ||= lmSpot(this.w, o); plants(g, this.w, o); const lg = o.lm ? landmark(g, this.w, o) : []; if (o.cap !== undefined) q = town(g, this.w, o); const grp = g.group({ under: ['rock', 'wood'] }), v = { o, grp, glow: q?.glow || lg, folk: q?.folk || [] }; grp.position.set(o.x, 0, o.z);
     const t = new T.Mesh(terrain(this.w, o), ground(o.biome)); t.receiveShadow = t.castShadow = true; t.layers.enable(1); grp.add(t);
     if (q) { v.flag = new T.Mesh(flagGeo(), flagMat(1, '#e8b04a')); v.flag.castShadow = true; v.flag.position.set(...q.flag); v.flag.scale.setScalar(1.5); grp.add(v.flag); }
     this.scene.add(grp); return v;

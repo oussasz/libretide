@@ -1,6 +1,6 @@
 // Sound: positional effects, sea loops, layered music, and one voice at a time.
 import { clamp, damp, lerp } from './core.js';
-const SFX = ['bell', 'board', 'boom', 'cannon1', 'cannon2', 'coin', 'crash', 'hammer', 'hit', 'horn', 'kraken', 'loot', 'sail', 'serpent', 'sink', 'splash', 'thunder', 'whale'], LOOPS = ['l_sea', 'l_storm', 'l_shore', 'l_mist'];
+const SFX = ['bell', 'board', 'boom', 'cannon1', 'cannon2', 'coin', 'crash', 'hammer', 'hit', 'horn', 'kraken', 'loot', 'sail', 'serpent', 'sink', 'splash', 'thunder', 'whale', 'map_open', 'map_close', 'map_move', 'quill'], LOOPS = ['l_sea', 'l_storm', 'l_shore', 'l_mist'];
 export class Audio2 {
   constructor(set) { this.set = set; this.buf = {}; this.loops = {}; this.mus = {}; this.now = 'menu'; this.next = {}; this.vq = []; this.ears = { x: 0, z: 0, h: 74 }; }
   start() { // needs a click first
@@ -12,7 +12,7 @@ export class Audio2 {
   }
   play(n, o = {}) { // {x, z, v, rate}
     const c = this.ctx, b = this.buf[n]; if (!c || !b || document.hidden) return; const t = c.currentTime; if (this.next[n] > t) return; this.next[n] = t + (o.gap ?? 0.05); let v = o.v ?? 1, pan = 0, cut = 0;
-    if (o.x !== undefined) { const dx = o.x - this.ears.x, d = Math.hypot(dx, o.z - this.ears.z); v *= 1 / (1 + Math.pow(d / 55, 1.7)); if (v < 0.012) return; pan = clamp(dx / 90, -0.85, 0.85); if (d > 90) cut = lerp(5200, 900, clamp((d - 90) / 260, 0, 1)); }
+    if (o.x !== undefined) { const dx = o.x - this.ears.x, dz = o.z - this.ears.z, d = Math.hypot(dx, dz), yw = this.ears.yaw ?? Math.PI; v *= 1 / (1 + Math.pow(d / 55, 1.7)); if (v < 0.012) return; pan = clamp((dz * Math.sin(yw) - dx * Math.cos(yw)) / 90, -0.85, 0.85); if (d > 90) cut = lerp(5200, 900, clamp((d - 90) / 260, 0, 1)); }
     const s = c.createBufferSource(), g = c.createGain(), p = c.createStereoPanner(); s.buffer = b; s.playbackRate.value = (o.rate ?? 1) * (0.94 + Math.random() * 0.12); g.gain.value = v; p.pan.value = pan; let q = s; if (cut) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut; q = s.connect(f); } q.connect(g).connect(p).connect(this.sfx); s.start(t + (o.delay || 0));
   }
   say(file, done, soft) { // soft lines never interrupt anyone

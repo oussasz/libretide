@@ -26,8 +26,8 @@ export const DLG = {
   reborn: [[N, 'reborn', "The sea spat you back. It does that... with the ones it isn't finished with."]],
 };
 export const FACN = ['Your crew', 'Merchants', 'Navy', 'Pirates', 'The Drowned'];
-export const SHIPN = ['Sloop', 'Brig', 'Frigate', 'Galleon', 'Fort'];
-export const SHIPD = ['Quick and small. Turns inside anything.', 'Two masts, eight guns, room to breathe.', 'A warship. Ten guns and a long reach.', 'A floating fortress. Slow to turn, terrible to face.'];
+export const SHIPN = ['Sloop', 'Brig', 'Frigate', 'Galleon', 'Fort', 'Corsair', 'Man of war'];
+export const SHIPD = ['Quick and small. Turns inside anything.', 'Two masts, eight guns, room to breathe.', 'A warship. Ten guns and a long reach.', 'A floating fortress. Slow to turn, terrible to face.', '', 'Long, lean and shameless. The fastest thing on this sea.', 'Eight guns a side. Admirals change course for her.'];
 export const BIO = ['The Trade Isles', 'The White Reach', 'The Cinder Sea', 'The Mist', 'The Deep'];
 export const MOD = {
   cannon: ['Cannon', 'One more gun in the broadside.'], heavy: ['Heavy gun', 'Hits almost twice as hard. Shorter reach, slower to load.'], armor: ['Iron plating', 'Shields that part of the side.'], mast: ['Mast', 'Speed. Big hulls need more than one.'], hold: ['Cargo hold', 'Carry 40% more of everything.'],
@@ -35,7 +35,19 @@ export const MOD = {
 };
 export const MONN = ['Kraken', 'Sea serpent', 'Great shark', 'Whale'];
 export const cap = (i) => (i === -1 ? 'The Maelstrom' : CAPITALS[i]?.name || '');
+export const EVT = { // what is it, what do I do
+  salvage: ['Salvage rush', 'Sail over the floating chests. Most chests wins.'], race: ['Race', 'Through every gate in order. First home wins.'], hoard: ['Treasure ship', 'Sink her before she gets away. More damage, more gold.'],
+  beast: ['Monster hunt', 'Kill it together. More damage, more gold.'], crown: ['The Drowned Crown', 'Grab it and keep it for 90 seconds. Anyone may attack whoever wears it.'],
+};
+export const PERKN = { guns: ['Gun drill', 'Reload 9% faster'], eye: ['Keen eye', 'Guns reach 8% further'], helm: ['Steady hand', 'Turn 8% faster'], wind: ['Second wind', 'Bursts of speed last 25% longer'], hands: ['Good bosun', 'Repairs 35% faster, 10% more hold'], purse: ['Silver tongue', '20% more gold from everything'] };
+export const TUNEN = { hull: ['Oak planking', '14% more hull'], iron: ['Heavier shot', '10% more damage'], sails: ['Fine canvas', '4.5% more speed'], rudder: ['Deep rudder', '8% faster turning'] };
+export const SKINN = ['Old oak', 'Black tide', 'Deep blue', 'Red lady', 'Green isle', 'White lady', 'Midnight gold'];
+export const LMN = { lighthouse: 'the lighthouse', wreck: 'the wreck', temple: 'the drowned temple', arch: 'the stone arch', fort: 'the broken fort' };
 export const TOAST = {
+  toofar: (a) => `Get closer to ${a.n} first`, crewfirst: (a) => `${a.n} has friends aboard. They go back first.`, askedjoin: (a) => `Asked ${a.n} for permission to come aboard`, askedbring: (a) => `Invited ${a.n} aboard`, askedduel: (a) => `Challenged ${a.n}`, refusedyou: (a) => `${a.n} said no`, noanswer: (a) => `No answer from ${a.n}`,
+  alongside: (a) => `${a.n} comes alongside ${a.c}`, return: (a) => `${a.n}'s ship comes to fetch them`, parted: () => 'The ships drift apart again', cannot: () => 'Could not get alongside. Try again in open water.',
+  duel: (a) => `${a.n} and ${a.c} fight a duel`, duelwon: (a) => `${a.n} beat ${a.c} in a duel`, dueldraw: () => 'The duel ends without a winner', level: (a) => `${a.n} is now level ${a.l}`, prizewon: (a) => `Your share: ${a.g} gold, ${a.f} fame`,
+  crowned: (a) => `${a.n} wears the Drowned Crown`, crownfell: () => 'The crown is in the water again', hunted: () => 'Raiders want your crown', finish: (a) => `${a.n} comes in ${['first', 'second', 'third'][a.i - 1] || `number ${a.i}`}`,
   joined: (a) => `${a.n} is on the water`, left: (a) => `${a.n} left the sea`, crewed: (a) => `${a.n} joined ${a.c}'s ship`, noshot: () => 'No shot left', broke: (a) => `${MOD[a.m]?.[0]} knocked out`, lost: (a) => `${a.n} went down`, nowood: () => 'Not enough wood',
   thirst: () => 'A sailor died of thirst', hunger: () => 'A sailor starved', 'rep-1': (a) => `${FACN[a.f]} now hunt you`, rep0: (a) => `${FACN[a.f]} will leave you be`, rep1: (a) => `${FACN[a.f]} call you a friend`, war: (a) => `War for ${cap(a.c)}`, lull: () => 'The wave is broken. Refit now, you have 40 seconds.',
   warlost: (a) => `You left the battle. ${cap(a.c)} holds.`, warwon: (a) => `${cap(a.c)} is yours`, raid: (a) => `${FACN[a.f]} are raiding ${cap(a.c)}. Sail there to defend it.`, raidwon: (a) => `Raid beaten back at ${cap(a.c)}`, raidheld: (a) => `The fort at ${cap(a.c)} held without you`, raidlost: (a) => `${cap(a.c)} was taken back`,

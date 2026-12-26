@@ -1,23 +1,25 @@
 // Boot, title screen, input, and the loop.
 import { clamp, dist, lerp, wrap, smooth, CAPITALS } from './core.js';
-import { CLASSES, TOWER } from './data.js';
-import { newWorld } from './sim.js';
+import { CLASSES, TOWER, rankOf } from './data.js';
+import { newWorld, VB } from './sim.js';
 import { HostSession, GuestSession, store } from './net.js';
 import { Demo } from './demo.js';
 import { loadTextures } from './gfx/mats.js';
-import { View } from './gfx/scene.js';
+import { View, CAMS } from './gfx/scene.js';
 import { Audio2 } from './audio.js';
 import { UI, COLORS, esc } from './ui.js';
-import { TOAST, FACN, MOD, BIO, cap } from './text.js';
+import { TOAST, EVT, FACN, MOD, BIO, cap } from './text.js';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), rid = () => Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
 const read = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem(k) || '{}') }; } catch { return d; } }, write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
 
 class App {
   constructor() {
-    this.set = read('bt.set', { music: 0.6, sfx: 0.8, voice: 1 }); this.meI = read('bt.me', { pid: '', name: '', color: 0 }); if (!this.meI.pid) this.meI.pid = rid(); if (Q.has('pid')) this.meI = { ...this.meI, pid: Q.get('pid'), name: Q.get('name') || this.meI.name, tmp: 1 };
-    this.S = null; this.sail = 0; this.keys = new Set(); this.mouse = { x: innerWidth / 2, y: innerHeight / 2, l: 0, r: 0 }; this.zoom = 92; this.heat = 0; this.audio = new Audio2(this.set); this.ui = new UI(this); this.join = (Q.get('w') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); this.scr = this.join ? 'join' : 'home'; this.err = ''; this.input();
+    this.set = read('bt.set', { music: 0.6, sfx: 0.8, voice: 1, cam: 0, zm: [1, 1, 1, 1, 1], assist: 1 }); if (!CAMS[this.set.cam]) this.set.cam = 0; if (this.set.zm?.length !== CAMS.length) this.set.zm = [1, 1, 1, 1, 1]; this.meI = read('bt.me', { pid: '', name: '', color: 0 }); if (!this.meI.pid || !this.meI.name) { const N = ['Barnaby', 'Salty Ines', 'Black Rowan', 'Marlow', 'Redfern', 'Old Juno', 'Calico Wren', 'Grim Tobias', 'Isla Storm', 'Flint', 'Mad Percy', 'Coral', 'Hawkins', 'Sable', 'Briggs', 'Tempest']; this.meI.pid ||= rid(); this.meI.name ||= N[(Math.random() * N.length) | 0]; this.meI.color ||= (Math.random() * 8) | 0; this.saveMe(); } if (Q.has('pid')) this.meI = { ...this.meI, pid: Q.get('pid'), name: Q.get('name') || this.meI.name, tmp: 1 };
+    this.S = null; this.sail = 0; this.keys = new Set(); this.mouse = { x: innerWidth / 2, y: innerHeight / 2, l: 0, r: 0 }; this.heat = 0; this.audio = new Audio2(this.set); this.ui = new UI(this); this.join = (Q.get('w') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); this.scr = this.join ? 'join' : 'home'; this.err = ''; this.input();
   }
+  zoomBy(k) { const i = this.set.cam, c = CAMS[i]; this.set.zm[i] = clamp(this.set.zm[i] * k, c.min, c.max); clearTimeout(this.zt); this.zt = setTimeout(() => this.saveSet(), 600); }
+  view(i, quiet) { this.set.cam = (i + CAMS.length) % CAMS.length; this.saveSet(); if (!quiet) this.ui.camera(CAMS[this.set.cam]); }
   saveSet() { write('bt.set', this.set); }
   saveMe() { if (!this.meI.tmp) write('bt.me', { pid: this.meI.pid, name: this.meI.name, color: this.meI.color }); }
   async boot() {
@@ -25,7 +27,7 @@ class App {
     if (!gl) { $('load').innerHTML = '<h1>Black Tide</h1><p>This browser cannot draw the sea. Turn on hardware acceleration, or open the game in Chrome, Edge or Firefox.</p>'; return; }
     await loadTextures((k) => { b.style.width = `${Math.round(k * 100)}%`; }); this.V = new View($('c')); this.V.onThunder = () => { this.audio.play('thunder', { v: 0.7, delay: 0.3 + Math.random() }); }; this.demo(); this.last = performance.now(); requestAnimationFrame((t) => this.frame(t)); setTimeout(() => { $('load').classList.add('out'); setTimeout(() => $('load').remove(), 800); }, 350);
   }
-  demo() { this.D = new Demo({ day: 470, x: 330, z: 1905 }); this.D.on(() => {}); this.V.setSession(this.D); this.V.H = 47; this.V.side = 0; document.body.classList.remove('play'); this.title(); }
+  demo() { this.D = new Demo({ day: 470, x: 330, z: 1905 }); this.D.on(() => {}); this.V.setSession(this.D); this.V.side = 0; document.body.classList.remove('play'); this.title(); }
 
   // ------------------------------------------------------------ title
   title() {
@@ -33,10 +35,10 @@ class App {
     const L = (this.list = store.list()), m = this.meI, me = `<div class="who"><input id="nm" maxlength="18" placeholder="Your name, Captain" aria-label="Your name" value="${esc(m.name)}"><div class="cols">${COLORS.slice(0, 6).map((c, i) => `<button style="background-color:${c}" class="${m.color === i ? 'on' : ''}" data-a="col|${i}" aria-label="Flag colour ${i + 1}"></button>`).join('')}</div></div>`;
     const where = (w) => (w.step < 5 ? 'just begun' : w.step < 8 ? `${w.own} ports` : 'legend'); let h = '';
     if (this.busy) h = `<p class="sub">${this.busy}</p>`;
-    else if (this.scr === 'join') h = `<p class="sub">A friend is waiting for you out there.</p>${me}<div class="col">${this.join.length === 6 && Q.has('w') ? `<button class="pri" data-a="join">Come aboard <small>${this.join}</small></button>` : '<div class="join"><input id="cd" maxlength="6" placeholder="World code" aria-label="World code"><button class="pri" data-a="join">Join</button></div>'}${this.offer ? '<button data-a="revive">Your friend is away. Open their world from your last save.</button>' : ''}<button data-a="home">Back</button></div>`;
+    else if (this.scr === 'join') h = `<p class="sub">${this.join && L.some((w) => w.id === this.join) ? 'Your ship is where you left her.' : 'A friend is waiting for you out there.'}</p>${me}<div class="col">${this.join.length === 6 && Q.has('w') ? (L.some((w) => w.id === this.join) && !this.offer ? `<button class="pri" data-a="go|${this.join}">Continue <small>${this.join}</small></button>` : `<button class="pri" data-a="join">Join the sea <small>${this.join}</small></button>`) : '<div class="join"><input id="cd" maxlength="6" placeholder="World code" aria-label="World code"><button class="pri" data-a="join">Join</button></div>'}${this.offer ? '<button data-a="revive">Your friend is away. Open their world from your last save.</button>' : ''}<button data-a="home">Back</button></div>`;
     else if (this.scr === 'worlds') h = `<div class="list">${L.map((w) => `<div class="row"><div><b>${esc(w.name)}</b><span>${w.n > 1 ? `${w.n} captains, ` : ''}${where(w)}, ${this.ago(w.at)}</span></div><div><button data-a="go|${w.id}">Sail</button><button data-a="del|${w.id}">${this.sure === w.id ? 'Delete for good?' : 'Delete'}</button></div></div>`).join('') || '<p class="dim">No voyages yet.</p>'}</div><div class="col"><button data-a="home">Back</button></div>`;
     else if (this.scr === 'opts') h = `${this.ui.settings()}${this.ui.keys()}<div class="col" style="margin-top:18px"><button data-a="home">Back</button></div>`;
-    else h = `<p class="sub">Sail with your friends, build one ship or many, and take this sea border by border.</p>${me}<div class="col">${L[0] ? `<button class="pri" data-a="go">Continue <small>${esc(L[0].name)}</small></button><button data-a="new">New voyage</button>` : '<button class="pri" data-a="new">Set sail</button>'}<button data-a="scr|join">Join a friend</button>${L.length > 1 ? '<button data-a="scr|worlds">All voyages</button>' : ''}<button data-a="scr|opts">Sound and controls</button></div>`;
+    else h = `<p class="sub">A pirate sea for you and your friends. Race, plunder, duel, and take it border by border.</p>${me}<div class="col">${L[0] ? `<button class="pri" data-a="go">Continue <small>${esc(L[0].name)}</small></button><button data-a="new">New voyage</button>` : '<button class="pri" data-a="new">Set sail</button>'}<button data-a="scr|join">Join a friend</button>${L.length > 1 ? '<button data-a="scr|worlds">All voyages</button>' : ''}<button data-a="scr|opts">Sound and controls</button></div>`;
     t.innerHTML = `<div><h1>Black Tide</h1>${h}<p class="err" role="alert">${this.err}</p>${matchMedia('(hover: none) and (pointer: coarse)').matches ? '<p class="dim">You need a keyboard and a mouse to play.</p>' : ''}</div>`;
   }
   ago(t) { const m = (Date.now() - t) / 6e4; return m < 2 ? 'just now' : m < 60 ? `${m | 0} min ago` : m < 1440 ? `${(m / 60) | 0} h ago` : `${(m / 1440) | 0} days ago`; }
@@ -59,33 +61,45 @@ class App {
     catch (e) { this.busy = ''; const m = e.message; this.err = m === 'full' ? 'That world already has nine captains.' : m === 'self' ? 'You already have this world open in another tab.' : m === 'nohost' ? 'Nobody is hosting that world right now. Check the code, or ask your friend to open the game.' : 'Could not reach your friend. Some networks block direct connections. Try again, or let the other one host.'; this.offer = store.get(c) ? c : null; if (this.offer && m === 'self') this.offer = null; this.scr = 'join'; this.title(); }
   }
   begin(S) {
-    $('title')?.remove(); this.S = S; this.sail = 0; this.D = null; this.V.focus = null; this.V.side = 0; this.V.setSession(S); this.ui.bind(S); this.foe = 0; this.lowT = 0; this.stormy = 0; this.scr = 'home'; S.on((e) => this.event(e)); document.body.classList.add('play'); history.replaceState(null, '', `${location.pathname}?w=${S.code}${this.meI.tmp ? `&pid=${this.meI.pid}&name=${encodeURIComponent(this.meI.name)}` : ''}`); if (!this.audio.ctx) this.audio.start();
+    $('title')?.remove(); this.S = S; this.sail = 0; this.D = null; this.V.focus = null; this.V.side = 0; this.press = 0; this.V.setSession(S); this.ui.bind(S); this.foe = 0; this.lowT = 0; this.stormy = 0; this.scr = 'home'; S.on((e) => this.event(e)); document.body.classList.add('play'); if (!this.set.how) setTimeout(() => { if (this.S === S && this.ui.modal.hidden) this.ui.how(); }, 900); history.replaceState(null, '', `${location.pathname}?w=${S.code}${this.meI.tmp ? `&pid=${this.meI.pid}&name=${encodeURIComponent(this.meI.name)}` : ''}`); if (!this.audio.ctx) this.audio.start();
   }
   pause(v) { if (this.S?.host) this.S.paused = v; }
   leave() { const S = this.S; this.pause(false); S.close(); this.S = null; this.ui.unbind(); this.pn = false; document.body.classList.remove('side'); Q.delete('w'); this.join = ''; this.scr = 'home'; history.replaceState(null, '', location.pathname + (this.meI.tmp ? `?pid=${this.meI.pid}&name=${encodeURIComponent(this.meI.name)}` : '')); this.demo(); }
 
   // ------------------------------------------------------------ input
   input() {
-    const c = $('c'), M = this.mouse; addEventListener('pointermove', (e) => { M.x = e.clientX; M.y = e.clientY; }); c.addEventListener('pointerdown', (e) => { document.activeElement?.blur?.(); if (!this.S) return; if (e.button === 0) M.l = 1; if (e.button === 2) M.r = 1; if (e.button === 1) { e.preventDefault(); const p = this.V.pick(e.clientX, e.clientY); if (p) this.S.cmd('ping', Math.round(p.x), Math.round(p.z)); } });
-    addEventListener('pointerup', (e) => { if (e.button === 0) M.l = 0; if (e.button === 2) M.r = 0; }); c.addEventListener('contextmenu', (e) => e.preventDefault()); c.addEventListener('wheel', (e) => { e.preventDefault(); if (this.S) this.zoom = clamp(this.zoom * Math.exp(e.deltaY * 0.0011), 30, 165); }, { passive: false });
+    const c = $('c'), M = this.mouse; addEventListener('pointermove', (e) => { M.x = e.clientX; M.y = e.clientY; M.off = e.target.closest?.('button, #mini') ? 1 : 0; }); document.documentElement.addEventListener('pointerleave', () => { M.off = 1; }); c.addEventListener('pointerdown', (e) => { document.activeElement?.blur?.(); if (!this.S) return; if (e.button === 0) M.l = 1; if (e.button === 2) M.r = 1; if (e.button === 1) { e.preventDefault(); const p = this.V.pick(e.clientX, e.clientY); if (p) this.S.cmd('ping', Math.round(p.x), Math.round(p.z)); } });
+    addEventListener('pointerup', (e) => { if (e.button === 0) M.l = 0; if (e.button === 2) M.r = 0; }); c.addEventListener('contextmenu', (e) => e.preventDefault()); c.addEventListener('wheel', (e) => { e.preventDefault(); if (this.S) this.zoomBy(Math.exp(clamp(e.deltaY, -240, 240) * 0.0011)); }, { passive: false });
     addEventListener('blur', () => { this.keys.clear(); M.l = M.r = 0; });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('keydown', (e) => {
       const S = this.S, u = this.ui; if (!S || e.target.tagName === 'INPUT' && e.target.type !== 'range' || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.code; if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault(); if (e.repeat) return; const pr = S.me?.prompt;
-      if (k === 'Escape') { if (u.map.on) u.map.show(0); else if (u.panel) u.close(); else if (!u.modal.hidden) { if (u.modal.className === 'menu') u.do('x', []); } else { u.menu(); this.pause(true); } return; }
-      if (!u.modal.hidden) return; this.keys.add(k);
-      if (k === 'KeyW' || k === 'ArrowUp') this.setSail(1); else if (k === 'KeyS' || k === 'ArrowDown') this.setSail(-1);
-      else if (k === 'KeyE') { if (u.panel) u.close(); else if (u.map.on) u.map.show(0); else if (pr && !pr.slow) { if (pr.k === 'port') { S.cmd('dock'); u.openPanel('port'); this.audio.play('bell', { v: 0.35 }); if (!u.line) u.bark('p_hello', 200); } else if (pr.k === 'board' || pr.k === 'hail') { u.openPanel(pr.k, pr); if (pr.k === 'hail') u.bark('n_ahoy', 15); } else if (pr.k === 'crew') S.cmd('crew', pr.pid); else if (pr.k !== 'closed') S.cmd('act'); } }
+      if (k === 'Escape') { if (u.map.on) u.map.show(0); else if (u.panel) u.close(); else if (!u.modal.hidden) { if (u.modal.className === 'menu') u.do('x', []); else if (u.modal.className === 'how') u.do('how', []); } else { u.menu(); this.pause(true); } return; }
+      if (!u.modal.hidden) { if (u.modal.className === 'how' && (k === 'Enter' || k === 'Space')) u.do('how', []); return; } this.keys.add(k);
+      if (k === 'KeyW' || k === 'ArrowUp') { this.setSail(1); this.press = 0; } else if (k === 'KeyS' || k === 'ArrowDown') { this.setSail(-1); this.press = 0; }
+      else if (k === 'KeyV') this.view(this.set.cam + (e.shiftKey ? -1 : 1)); else if (k === 'KeyX') { this.setSail(-this.sail); }
+      else if (k === 'KeyY' && S.me?.ask) S.cmd('yes', S.me.ask.from); else if (k === 'KeyN' && S.me?.ask) S.cmd('no', S.me.ask.from);
+      else if (k === 'KeyG' && pr?.k === 'crew' && !pr.duel) S.cmd('duel', pr.pid); else if (k === 'KeyB' && pr?.k === 'crew') S.cmd('bring', pr.pid);
+      else if (k === 'KeyE') { if (u.panel) u.close(); else if (u.map.on) u.map.show(0); else if (pr && !pr.slow) { if (pr.k === 'port') { S.cmd('dock'); u.openPanel('port'); this.audio.play('bell', { v: 0.35 }); if (!u.line) u.bark('p_hello', 200); } else if (pr.k === 'board' || pr.k === 'hail') { u.openPanel(pr.k, pr); if (pr.k === 'hail') u.bark('n_ahoy', 15); } else if (pr.k === 'crew') { if (!pr.sent) S.cmd('crew', pr.pid); } else if (pr.k !== 'closed') S.cmd('act'); } }
       else if (k === 'KeyM') u.map.show(!u.map.on); else if (k === 'KeyC' || k === 'Tab') { if (u.panel?.k === 'ship') u.close(); else { u.map.show(0); u.openPanel('ship'); } } else if (k === 'Enter') { u.chat(1); this.keys.clear(); } else if (k === 'Space' && u.line) u.nextLine(true);
       else if (/^Digit[123]$/.test(k)) S.cmd('ammo', +k[5] - 1); else if (k === 'KeyF' && S.me && !(S.me.helm && S.me.gunner)) { S.cmd('seat', S.me.helm ? 'gunner' : 'helm'); if (!S.me.helm) u.bark('wheel', 5); }
     });
   }
-  setSail(d) { const n = clamp(this.sail + d, -1, 3); if (n !== this.sail) { this.sail = n; this.audio.play('sail', { v: 0.35, gap: 0.3 }); } }
+  setSail(d) { const n = clamp(this.sail + d, -1, 3); if (this.S?.me?.auto || (this.S?.me && !this.S.me.helm)) return; if (n !== this.sail) { this.sail = n; this.audio.play('sail', { v: 0.35, gap: 0.3 }); } }
 
   // ------------------------------------------------------------ the world talks
   event(e) {
     const S = this.S, A = this.audio, u = this.ui, m = S?.my, me = S?.me; if (!S) return; this.V.fx.event(e, S, this.V.ships); const near = e.x !== undefined && m && Math.hypot(e.x - m.x, e.z - m.z);
     switch (e.k) {
+      case 'ask': A.play('bell', { v: 0.7, rate: 1.25 }); break;
+      case 'cross': this.V.ships.cross(e); A.play('hammer', { x: e.x, z: e.z, v: 0.5, rate: 0.8 }); setTimeout(() => A.play('board', { x: e.x, z: e.z, v: 0.7 }), 1100); break;
+      case 'aboard': this.sail = 0; A.play('bell', { v: 0.4, rate: 0.85 }); break;
+      case 'fame': u.pop(`+${e.n} fame`); break;
+      case 'lvl': A.play('bell', { v: 0.8 }); setTimeout(() => A.play('coin', { v: 0.6 }), 260); u.banner(`Level ${e.l}`, `${rankOf(e.l)}. A skill point is yours.`, 'good'); break;
+      case 'evt': if (e.on === 1) { A.play('horn', { v: 0.7, rate: 1.12 }); u.banner(e.n, EVT[e.t][1], 'war'); } else { A.play(e.ok ? 'bell' : 'horn', { v: 0.7, rate: e.ok ? 1 : 0.7 }); u.banner(e.ok && e.w ? (e.wp === S.pid ? 'You win' : `${e.w} wins`) : `${e.n} is gone`, e.ok && e.w ? e.n : 'Too slow this time', e.ok && e.w ? 'good' : ''); } break;
+      case 'gate': A.play('coin', { v: 0.7, rate: 1.2 }); if (e.i < e.n) u.pop(`Gate ${e.i} of ${e.n}`); break;
+      case 'crowned': A.play('kraken', { v: 0.4, rate: 1.3 }); break;
+      case 'duel': A.play('horn', { v: 0.6, rate: e.on ? 1.2 : 0.9 }); if (e.on && (e.a === S.pid || e.b === S.pid)) { u.banner('Duel', 'First to break the other one', 'war'); this.heat = 30; } else if (!e.on && e.w === S.pid) u.banner('You win the duel', '', 'good'); break;
       case 'fire': { const mine = m && e.id === m.id; if (e.am === 3) A.play('cannon2', { x: e.x, z: e.z, v: 1, rate: 0.65 }); else e.b.slice(0, 6).forEach((b, i) => A.play(i % 2 ? 'cannon1' : 'cannon2', { x: e.x, z: e.z, v: mine ? 0.62 : 0.8, delay: b[7], gap: 0 })); if (near < 200) this.heat = 14; if (mine) { this.shots = (this.shots || 0) + 1; if (this.shots % 5 === 1) u.bark(e.b.length > 2 ? 'broadside' : 'fire', 22); } break; }
       case 'hit': A.play('hit', { x: e.x, z: e.z, v: e.s === m?.id ? 1 : 0.75 }); if (e.s === m?.id) { this.heat = 16; if (me && me.hull < me.max * 0.33) u.bark('hull', 40); else if (me && me.hull < me.max * 0.65) u.bark('taking', 60); } else if (me && e.s === me.foe && near < 110) u.bark('hit', 30); break;
       case 'gnd': A.play('hit', { x: e.x, z: e.z, v: 0.3, rate: 0.7 }); break; case 'boom': A.play('boom', { x: e.x, z: e.z, v: 1 }); break;
@@ -118,14 +132,21 @@ class App {
   aim(S, m, me, w) {
     if (!me.gunner || m.dead || !w || this.ui.open || !m.st) { this.V.setAim(null); return; } const st = m.st, dx = w.x - m.x, dz = w.z - m.z, D = Math.hypot(dx, dz), a = wrap(Math.atan2(dx, dz) - m.rot), A = Math.abs(a), mort = this.mouse.r && st.mortars.length;
     if (mort) { const d = clamp(D, 34, 135), h = Math.atan2(dx, dz); this.V.setAim({ x: m.x, z: m.z, base: 0, arc: 1, range: 1, ready: me.ml > 0 ? 0.5 : 1, tx: m.x + Math.sin(h) * d, tz: m.z + Math.cos(h) * d, free: 1, big: 3.4 }); return; }
-    const k = A < 0.62 && st.guns[2].length ? 2 : A > Math.PI - 0.62 && st.guns[3].length ? 3 : a > 0 ? 0 : 1, G = st.guns[k]; if (!G.length) { this.V.setAim(null); return; } const base = m.rot + [Math.PI / 2, -Math.PI / 2, 0, Math.PI][k], arc = k < 2 ? 0.66 : 0.6, range = G.every((g) => g.heavy) ? 74 : 94, h = base + clamp(wrap(Math.atan2(dx, dz) - base), -arc, arc), d = clamp(D, 14, range), full = st.reload[k] || 1; this.V.setAim({ x: m.x, z: m.z, base, arc, range, ready: clamp(1 - me.rl[k] / full, 0, 1), tx: m.x + Math.sin(h) * d, tz: m.z + Math.cos(h) * d, cone: this.cone });
+    const k = A < 0.62 && st.guns[2].length ? 2 : A > Math.PI - 0.62 && st.guns[3].length ? 3 : a > 0 ? 0 : 1, G = st.guns[k]; if (!G.length) { this.V.setAim(null); return; } const base = m.rot + [Math.PI / 2, -Math.PI / 2, 0, Math.PI][k], arc = k < 2 ? 0.66 : 0.6, range = (G.every((g) => g.heavy) ? 84 : 106) * (st.range || 1), h = base + clamp(wrap(Math.atan2(dx, dz) - base), -arc, arc), d = clamp(D, 14, range), full = st.reload[k] || 1; this.V.setAim({ x: m.x, z: m.z, base, arc, range, ready: clamp(1 - me.rl[k] / full, 0, 1), tx: m.x + Math.sin(h) * d, tz: m.z + Math.cos(h) * d, cone: this.cone, lock: this.lock ? 1 : 0 });
+  }
+  assist(S, m, me, w) { // the gunner finishes the thought: point near a ship and the guns lead it
+    this.lock = null; if (!this.set.assist || !me.gunner || !m.st || !w || this.ui.open || this.mouse.r) return w; const V = this.V, M = this.mouse, R = 124 * (m.st.range || 1); let b = null, bd = 1, o = this.po ||= {};
+    const look = (t, h, r) => { const D = dist(t, m); if (D > R || t.dead || t.white || t.vis === false) return; V.project(t.x, h, t.z, o); if (!o.on) return; const x = o.x, y = o.y; V.project(t.x, h + r, t.z, o); const px = Math.max(52, Math.abs(o.y - y) * 1.5), d = Math.hypot(M.x - x, (M.y - y) * 1.15) / px; if (d < bd) { bd = d; b = t; } };
+    const foe = (s) => s.id !== m.id && !(s.aboard || s.mate || (s.owner && S.players.some((p) => p.pid === s.owner))) || (s.pid && (s.pid === me.duel || (S.evn?.t === 'crown' && S.evn.by && (S.evn.by === s.pid || S.evn.by === S.pid))));
+    for (const s of S.ships.values()) if (foe(s)) look(s, 4, CLASSES[s.cls].len * 0.45); for (const q of S.mons.values()) if (q.type < 3) look(q, 2, 6); if (!b) return w;
+    this.lock = b; let T = dist(b, m) / VB, x = b.x, z = b.z; for (let i = 0; i < 2; i++) { x = b.x + (b.vx || 0) * T; z = b.z + (b.vz || 0) * T; T = Math.hypot(x - m.x, z - m.z) / VB; } return { x, y: 0, z };
   }
   frame(now) {
     requestAnimationFrame((t) => this.frame(t)); const raw = now - this.last, dt = clamp(raw / 1000, 0.001, 0.05); this.last = now; const S = this.S || this.D, V = this.V, K = this.keys, A = this.audio; let w = null, mode = 'menu';
     if (this.S) {
-      const u = this.ui, I = S.input, busy = !u.modal.hidden || document.activeElement === u.ci; I.turn = busy ? 0 : (K.has('KeyD') || K.has('ArrowRight') ? 1 : 0) - (K.has('KeyA') || K.has('ArrowLeft') ? 1 : 0); I.sail = this.sail; I.rep = !busy && K.has('KeyR') ? 1 : 0; w = V.pick(this.mouse.x, this.mouse.y); if (w) { I.ax = Math.round(w.x * 10) / 10; I.az = Math.round(w.z * 10) / 10; } I.fire = this.mouse.l && !u.open ? 1 : 0; I.mort = this.mouse.r && !u.open ? 1 : 0;
-      S.update(); if (this.S !== S) return; const m = S.my, me = S.me; if (m && me) { let foe = this.mouse.l || this.heat > 4 ? 1 : 0; if (!foe) for (const s of S.ships.values()) if (s.vis && !s.dead && (s.id === me.foe || s.war) && dist(s, m) < 150) foe = 1; this.cone = lerp(this.cone || 0, foe, 1 - Math.exp(-dt * 4)); V.talk = !!this.ui.line; this.aim(S, m, me, w); if (me.dead) this.sail = 0; this.watch(dt, S, me, m); } const boss = this.boss > 0 || [...S.ships.values()].some((s) => s.boss && s.vis && !s.dead && m && dist(s, m) < 260); mode = boss ? 'boss' : this.heat > 0 || S.story?.war?.live ? 'battle' : 'sail'; V.H = this.zoom * (1 + (m ? CLASSES[m.cls].len - 15 : 0) * 0.006) * (mode === 'sail' ? 1 : 1.1); const pn = !!u.panel && u.panel.k !== 'hail' && u.panel.k !== 'board'; V.shift = pn ? 0.2 : 0; if (pn !== this.pn) { this.pn = pn; document.body.classList.toggle('side', pn); }
-    } else { S.update(); const s = S.ships.get(1); V.focus = { x: s.x - 17, z: s.z + 2 }; }
+      const u = this.ui, I = S.input, busy = !u.modal.hidden || document.activeElement === u.ci; I.turn = busy ? 0 : (K.has('KeyD') || K.has('ArrowRight') ? 1 : 0) - (K.has('KeyA') || K.has('ArrowLeft') ? 1 : 0); { const up = K.has('KeyW') || K.has('ArrowUp'), dn = K.has('KeyS') || K.has('ArrowDown'); this.press = !busy && up !== dn ? (this.press || 0) + dt : 0; if (this.press > 0.32) { this.press = 0.06; if (!dn || this.sail > 0) this.setSail(up ? 1 : -1); } } I.sail = this.sail; I.run = !busy && (K.has('ShiftLeft') || K.has('ShiftRight') || (K.has('Space') && !u.line)) ? 1 : 0; I.rep = !busy && K.has('KeyR') ? 1 : 0; w = V.pick(this.mouse.x, this.mouse.y); if (S.my && S.me) w = this.assist(S, S.my, S.me, w); if (w) { I.ax = Math.round(w.x * 10) / 10; I.az = Math.round(w.z * 10) / 10; } I.fire = this.mouse.l && !u.open ? 1 : 0; I.mort = this.mouse.r && !u.open ? 1 : 0;
+      S.update(); if (this.S !== S) return; const m = S.my, me = S.me; if (m && me) { let foe = this.mouse.l || this.heat > 4 ? 1 : 0; if (!foe) for (const s of S.ships.values()) if (s.vis && !s.dead && (s.id === me.foe || s.war) && dist(s, m) < 150) foe = 1; this.cone = lerp(this.cone || 0, foe, 1 - Math.exp(-dt * 4)); V.talk = !!this.ui.line; this.aim(S, m, me, w); if (me.dead || me.auto) this.sail = 0; this.watch(dt, S, me, m); } const boss = this.boss > 0 || [...S.ships.values()].some((s) => s.boss && s.vis && !s.dead && m && dist(s, m) < 260); mode = boss ? 'boss' : this.heat > 0 || S.story?.war?.live ? 'battle' : 'sail'; V.view = this.set.cam; V.zoom = this.set.zm[this.set.cam]; const still = u.open || busy || this.mouse.off; V.look.hold = this.mouse.l || this.mouse.r || this.cone > 0.4 ? 1 : 0; V.look.x = still ? 0 : (this.mouse.x / innerWidth) * 2 - 1; V.look.y = still ? 0 : (this.mouse.y / innerHeight) * 2 - 1; V.look.back = !busy && K.has('KeyQ') ? 1 : 0; const pn = !!u.panel && u.panel.k !== 'hail' && u.panel.k !== 'board'; V.shift = pn ? 0.2 : 0; if (pn !== this.pn) { this.pn = pn; document.body.classList.toggle('side', pn); }
+    } else { S.update(); const s = S.ships.get(1); V.focus = { x: s.x, z: s.z, cine: 1, d: 47, p: 0.2, fov: 40, y: 7, yaw: s.rot + 2.5 + Math.sin(now * 0.00005) * 0.5 }; V.shift = -0.42; }
     V.frame(S, dt, w && !this.ui.open ? w : null); if (this.S) this.ui.update(dt, V); if (!document.hidden) V.adapt(raw);
     const c = V.c, sh = S.world.shore(c.x, c.z).d; A.ears = c; A.update(dt, { mode, storm: V.wx?.storm || 0, fog: V.wx?.fog || 0, shore: smooth(80, 5, sh) });
   }

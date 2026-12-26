@@ -1,17 +1,21 @@
-import { clamp, lerp, smooth, wrap } from './core.js';
+import { clamp, lerp, smooth, wrap, EDGE } from './core.js';
 
 // Factions
 export const FAC = { CREW: 0, MERCHANT: 1, NAVY: 2, PIRATE: 3, GHOST: 4 };
 export const FAC_COLOR = ['#e8b04a', '#5fae8b', '#5b8fd6', '#c9473d', '#9fe8d6'];
 
 // rows = gun rows along the hull. Slots: rows*3 (left, middle, right), then bow, then stern.
+// g = how big she is drawn (0-3), p = how much she is worth in a fight
 export const CLASSES = [
-  { id: 'sloop', len: 15, beam: 5.2, hp: 130, speed: 16.5, turn: 0.86, rows: 3, crew: 8, cap: 60, load: 20, price: 0 },
-  { id: 'brig', len: 21, beam: 6.8, hp: 240, speed: 16, turn: 0.7, rows: 4, crew: 14, cap: 100, load: 30, price: 650 },
-  { id: 'frigate', len: 29, beam: 8.6, hp: 400, speed: 15.5, turn: 0.56, rows: 5, crew: 24, cap: 150, load: 42, price: 1900 },
-  { id: 'galleon', len: 37, beam: 11.2, hp: 660, speed: 13.5, turn: 0.43, rows: 6, crew: 38, cap: 240, load: 60, price: 4800 },
-  { id: 'tower', len: 9, beam: 9, hp: 260, speed: 0, turn: 0, rows: 0, crew: 6, cap: 0, load: 1, price: 0 },
+  { id: 'sloop', len: 15, beam: 5.2, hp: 140, speed: 21.5, turn: 1.12, rows: 3, crew: 8, cap: 60, load: 20, price: 0, g: 0, p: 0 },
+  { id: 'brig', len: 21, beam: 6.8, hp: 260, speed: 20.5, turn: 0.94, rows: 4, crew: 14, cap: 100, load: 30, price: 650, g: 1, p: 1 },
+  { id: 'frigate', len: 29, beam: 8.6, hp: 430, speed: 20, turn: 0.76, rows: 5, crew: 24, cap: 150, load: 42, price: 1900, g: 2, p: 2 },
+  { id: 'galleon', len: 37, beam: 11.2, hp: 700, speed: 17.5, turn: 0.6, rows: 6, crew: 38, cap: 240, load: 60, price: 4800, g: 3, p: 3 },
+  { id: 'tower', len: 9, beam: 9, hp: 260, speed: 0, turn: 0, rows: 0, crew: 6, cap: 0, load: 1, price: 0, g: 0, p: 0 },
+  { id: 'corsair', len: 25, beam: 6.9, hp: 270, speed: 25, turn: 1.0, rows: 4, crew: 16, cap: 80, load: 30, price: 1200, g: 1, p: 1.5 },
+  { id: 'manowar', len: 45, beam: 12.8, hp: 1050, speed: 17.5, turn: 0.52, rows: 8, crew: 56, cap: 280, load: 82, price: 9500, g: 3, p: 4.2 },
 ];
+export const YARD = [1, 5, 2, 3, 6]; // what a shipyard sells, small to large
 export const TOWER = 4;
 
 // where: s = sides, m = middle, e = bow or stern, b = bow only
@@ -47,20 +51,30 @@ export const hullBeam = (c, t) => c.beam * 0.5 * (t > 0.08 ? Math.pow(Math.max(0
 export function defaultFit(cls, rnd = Math.random, style = 0) {
   const c = CLASSES[cls], f = new Array(slotCount(cls)).fill(0);
   for (let r = 0; r < c.rows; r++) {
-    const m = style === 2 && r % 2 ? 'armor' : style === 1 && r % 2 ? 0 : cls >= 2 && r === ((c.rows / 2) | 0) ? 'heavy' : 'cannon';
+    const m = style === 2 && r % 2 ? 'armor' : style === 1 && r % 2 ? 0 : c.g >= 2 && (r === ((c.rows / 2) | 0) || (cls === 6 && r % 3 === 1)) ? 'heavy' : 'cannon';
     f[r * 3] = m; f[r * 3 + 2] = m;
   }
-  const mid = ['mast', cls ? 'mast' : 'hold', cls > 1 ? 'mast' : 'quarters', 'hold', 'quarters', 'hold'];
+  const mid = ['mast', cls ? 'mast' : 'hold', c.g > 1 ? 'mast' : 'quarters', 'hold', 'quarters', 'hold', 'workshop', 'hold'];
   for (let r = 0; r < c.rows; r++) f[r * 3 + 1] = mid[r] || 0;
-  if (style === 2 && cls > 1) f[c.rows * 3 - 2] = 'mortar';
+  if (style === 2 && c.g > 1) f[c.rows * 3 - 2] = 'mortar';
   if (rnd() < 0.5) f[c.rows * 3] = 'chaser';
   return f;
 }
 export function starterFit() { return ['cannon', 'mast', 'cannon', 0, 0, 0, 'cannon', 'hold', 'cannon', 0, 0]; }
 
-// All ship numbers come from what is bolted where. broken = array of slot flags.
-export function shipStats(cls, fit, broken = []) {
-  const c = CLASSES[cls];
+// What a captain learns (one point a level) and what a yard can do to a hull. Both last for good.
+export const PERKS = { guns: 3, eye: 3, helm: 3, wind: 3, hands: 3, purse: 3 };
+export const TUNES = { hull: [240, 20], iron: [320, 12], sails: [260, 16], rudder: [180, 12] };
+export const tuneCost = (k, l) => [Math.round(TUNES[k][0] * (1 + l * 1.15 + l * l * 0.35)), TUNES[k][1] * (l + 1)];
+export const TUNE_MAX = 5;
+export const levelOf = (f) => Math.min(30, 1 + Math.floor(Math.pow(Math.max(0, f) / 45, 0.62)));
+export const levelAt = (l) => Math.ceil(45 * Math.pow(l - 1, 1 / 0.62)); // fame needed to be level l
+export const RANKS = ['Deckhand', 'Sailor', 'Mate', 'Captain', 'Raider', 'Corsair', 'Commodore', 'Admiral', 'Sea Lord', 'Legend'];
+export const rankOf = (l) => RANKS[Math.min(RANKS.length - 1, ((l - 1) / 3) | 0)];
+
+// All ship numbers come from what is bolted where. broken = array of slot flags, up = perks and yard work.
+export function shipStats(cls, fit, broken = [], up = null) {
+  const c = CLASSES[cls], U = (k) => up?.[k] || 0;
   let W = 0, mx = 0, mz = 0, iz = 0, masts = 0, hold = 0, crew = 0, work = 0, ram = 0;
   const guns = [[], [], [], []]; // port, starboard, bow, stern
   const armor = [[0, 0, 0], [0, 0, 0]], mortars = [];
@@ -80,31 +94,33 @@ export function shipStats(cls, fit, broken = []) {
     else if (m === 'ram') ram++;
   });
   const load = W / c.load, list = W ? mx / Math.max(6, W) : 0, trim = W ? mz / Math.max(6, W) : 0;
-  const need = [1, 2, 3, 3, 0][cls];
+  const need = [1, 2, 3, 3, 0, 2, 3][cls];
   const sail = masts >= need ? 1 + (masts - need) * 0.1 : 0.45 + 0.55 * (masts / Math.max(1, need));
-  const reload = (g) => (g.length ? 3.1 + (g.filter((q) => q.heavy).length / g.length) * 1.7 : 0);
+  const reload = (g) => (g.length ? (1 - 0.09 * U('guns')) * (2.7 + (g.filter((q) => q.heavy).length / g.length) * 1.5) : 0);
   return {
     W, load, list, trim, masts, guns, armor, mortars, work, ram,
-    speed: c.speed * sail * (1.06 - 0.3 * smooth(0.35, 1.25, load)) * (1 - 0.18 * Math.abs(list) - 0.15 * Math.abs(trim)),
-    turn: c.turn * (1.12 - 0.42 * clamp(iz / Math.max(8, c.load * 0.55), 0, 1)) * (1 - 0.12 * Math.max(0, load - 0.8)),
+    speed: c.speed * sail * (1.06 - 0.3 * smooth(0.35, 1.25, load)) * (1 - 0.18 * Math.abs(list) - 0.15 * Math.abs(trim)) * (1 + 0.045 * U('sails')),
+    turn: c.turn * (1.12 - 0.42 * clamp(iz / Math.max(8, c.load * 0.55), 0, 1)) * (1 - 0.12 * Math.max(0, load - 0.8)) * (1 + 0.08 * U('rudder') + 0.08 * U('helm')),
+    dmg: 1 + 0.1 * U('iron'), range: 1 + 0.08 * U('eye'), hp: 1 + 0.14 * U('hull'), wind: 1 + 0.25 * U('wind'), mend: 1 + 0.35 * U('hands'), purse: 1 + 0.2 * U('purse'),
     pull: list * 0.16, // the ship drifts towards her heavy side
-    cap: Math.round(c.cap * (1 + hold * 0.4)), crew: c.crew + crew * Math.round(c.crew * 0.35),
+    cap: Math.round(c.cap * (1 + hold * 0.4) * (1 + 0.1 * U('hands'))), crew: c.crew + crew * Math.round(c.crew * 0.35),
     reload: guns.map(reload),
   };
 }
 
 // Hull physics, shared by host, guest prediction and NPCs. inp: {turn, sail}
-const SAIL = [0, 0.42, 0.74, 1];
+// s.fast: what the wind and the crew add on top (a burst of speed, or a long clear run)
+const SAIL = [0, 0.42, 0.74, 1], PO = { x: 0, z: 0, p: 0 };
 export function stepShip(s, inp, st, env, world, dt) {
   const sn = Math.sin(s.rot), cs = Math.cos(s.rot);
   let f = s.vx * sn + s.vz * cs, l = s.vx * cs - s.vz * sn;
   const wind = 0.86 + 0.24 * Math.cos(wrap(env.windA - s.rot)) * (0.6 + env.wind * 0.4);
-  let top = inp.sail < 0 ? -3.2 : st.speed * SAIL[inp.sail] * wind * (0.45 + 0.55 * s.rig) * (s.slow || 1);
-  f += (top - f) * dt * (top > f ? 0.42 : 0.5 + (inp.sail <= 0 ? 0.35 : 0));
-  l *= Math.exp(-1.5 * dt);
-  const eff = 0.3 + 0.7 * clamp(Math.abs(f) / (st.speed * 0.45 + 0.1), 0, 1);
+  let top = inp.sail < 0 ? -5.5 : st.speed * SAIL[inp.sail] * wind * (0.45 + 0.55 * s.rig) * (s.slow || 1) * (s.fast || 1);
+  f += (top - f) * dt * (top > f ? 0.8 + ((s.fast || 1) - 1) * 1.6 : inp.sail <= 0 ? 1.15 : 0.7);
+  l *= Math.exp(-1.9 * dt);
+  const eff = 0.45 + 0.55 * clamp(Math.abs(f) / (st.speed * 0.45 + 0.1), 0, 1);
   const tw = -inp.turn * st.turn * eff + st.pull * clamp(f / 14, 0, 1);
-  s.w += (tw - s.w) * dt * 2.4;
+  s.w += (tw - s.w) * dt * 3.6;
   s.rot = wrap(s.rot + s.w * dt);
   const a = Math.sin(s.rot), b = Math.cos(s.rot);
   s.vx = f * a + l * b; s.vz = f * b - l * a;
@@ -115,7 +131,7 @@ export function stepShip(s, inp, st, env, world, dt) {
     const k = env.mael * smooth(330, 60, r); const ux = s.x / r, uz = s.z / r;
     cx += (-uz * 9 - ux * 3.6) * k; cz += (ux * 9 - uz * 3.6) * k;
   }
-  if (r > 2820) { const k = (r - 2820) * 0.12; cx -= (s.x / r) * k; cz -= (s.z / r) * k; }
+  if (r > EDGE) { const k = (r - EDGE) * 0.16; cx -= (s.x / r) * k; cz -= (s.z / r) * k; }
   s.x += (s.vx + cx) * dt; s.z += (s.vz + cz) * dt;
   // coast
   const c = CLASSES[s.cls]; let hit = 0;
@@ -129,6 +145,14 @@ export function stepShip(s, inp, st, env, world, dt) {
       if (i) s.w += (nx * b - nz * a) * i * dt * 1.6; // swing off the rocks
     }
   }
+  // piers and moored boats
+  for (let i = -2; i <= 2; i++) {
+    const t = i * 0.235, px = s.x + a * c.len * t, pz = s.z + b * c.len * t;
+    if (!world.pier(px, pz, Math.abs(i) === 2 ? c.beam * 0.16 : c.beam * 0.44, PO)) continue;
+    const p = Math.min(PO.p, 2.4); s.x += PO.x * p * 0.7; s.z += PO.z * p * 0.7; const vn = s.vx * PO.x + s.vz * PO.z;
+    if (vn < 0) { hit = Math.max(hit, -vn); s.vx -= vn * PO.x * 1.15; s.vz -= vn * PO.z * 1.15; s.vx *= 1 - dt * 2; s.vz *= 1 - dt * 2; }
+    if (i) s.w += (PO.x * b - PO.z * a) * Math.sign(i) * dt * 1.5;
+  }
   return hit;
 }
 
@@ -138,3 +162,5 @@ export const goodsPrice = (cap, t) => Math.round(GOODS_BASE * (0.62 + 0.38 * Mat
 export const PRICES = { food: 2, water: 1, wood: 4, shot: 2 };
 
 export const SHIP_NAMES = ['Viper', 'Saint Lucy', 'Corsair', 'Audacity', 'Gypsy Rose', 'El Bahri', 'Red Fox', 'Black Rose', 'San Rafael', 'Thunderer', 'Fortune', 'Jackal', 'Clear Night', 'Baraka', 'Blackbird', 'Old Devil', 'Sultana', 'Cormorant', 'Fair Dawn', 'Falcon'];
+
+export const COLORS = ['#e0a63c', '#4fa3b8', '#c4503f', '#7fa650', '#b58ad0', '#e08d5a', '#e6e0d2', '#5f7fd0', '#d06f9a']; // captains' colours: flags, names, charts
