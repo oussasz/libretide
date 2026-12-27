@@ -37,15 +37,15 @@ export const fbm = (x, y, s = 0) => noise(x, y, s) * 0.57 + noise(x * 2.1, y * 2
 // ---------------------------------------------------------------- waves
 // [dirX, dirZ, wavelength, calm amplitude, extra storm amplitude, steepness]
 const W = [
-  [0.86, 0.51, 92, 0.34, 1.75, 0.55],
-  [0.42, 0.91, 61, 0.24, 1.05, 0.6],
-  [-0.35, 0.94, 37, 0.15, 0.55, 0.65],
-  [0.97, -0.24, 23, 0.1, 0.27, 0.7],
-  [0.6, -0.8, 14, 0.055, 0.12, 0.6],
+  [0.86, 0.51, 96, 0.58, 2.35, 0.55],
+  [0.42, 0.91, 61, 0.42, 1.4, 0.6],
+  [-0.35, 0.94, 37, 0.26, 0.75, 0.65],
+  [0.97, -0.24, 23, 0.15, 0.36, 0.7],
+  [0.6, -0.8, 14, 0.07, 0.15, 0.6],
 ];
 export const WAVES = W.map(([x, z, len, a, b, q]) => {
   const k = TAU / len, l = Math.hypot(x, z);
-  return { x: x / l, z: z / l, k, w: Math.sqrt(9.8 * k) * 0.62, a, b, q };
+  return { x: x / l, z: z / l, k, w: Math.sqrt(9.8 * k) * 0.74, a, b, q };
 });
 export const WAVE_N = WAVES.length;
 
@@ -90,9 +90,9 @@ export function biomeAt(x, z, seed) {
 export const DAY = 900; // seconds per day
 export function weather(x, z, t, seed, story = 0) {
   const w = biomeWeights(x, z, seed);
-  const n = noise(x / 900 + t * 0.0035, z / 900 - t * 0.0021, seed + 5) * 0.65 + noise(x / 380 - t * 0.004, z / 380, seed + 6) * 0.35;
+  const n = noise(x / 900 + t * 0.0062, z / 900 - t * 0.0039, seed + 5) * 0.65 + noise(x / 380 - t * 0.004, z / 380, seed + 6) * 0.35;
   const r = Math.hypot(x, z);
-  let storm = smooth(0.6, 0.86, n + w[4] * 0.13 + w[2] * 0.03 - w[3] * 0.18 - (z > 1500 && t < 600 ? 0.4 : 0));
+  let storm = smooth(0.44, 0.84, n + w[4] * 0.13 + w[2] * 0.03 - w[3] * 0.18 - (z > 1500 && t < 600 ? 0.4 : 0));
   if (story < 8) storm = Math.max(storm, 1 - smooth(330, 620, r));
   const fog = clamp(w[3] * 0.75 + smooth(0.68, 0.9, noise(x / 700 + 9, z / 700 + t * 0.003, seed + 8)) * 0.5 * (1 - storm), 0, 1);
   const wa = noise(t / 170, 3.3, seed + 11) * TAU * 1.6;

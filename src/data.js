@@ -7,13 +7,13 @@ export const FAC_COLOR = ['#e8b04a', '#5fae8b', '#5b8fd6', '#c9473d', '#9fe8d6']
 // rows = gun rows along the hull. Slots: rows*3 (left, middle, right), then bow, then stern.
 // g = how big she is drawn (0-3), p = how much she is worth in a fight
 export const CLASSES = [
-  { id: 'sloop', len: 15, beam: 5.2, hp: 140, speed: 21.5, turn: 1.12, rows: 3, crew: 8, cap: 60, load: 20, price: 0, g: 0, p: 0 },
-  { id: 'brig', len: 21, beam: 6.8, hp: 260, speed: 20.5, turn: 0.94, rows: 4, crew: 14, cap: 100, load: 30, price: 650, g: 1, p: 1 },
-  { id: 'frigate', len: 29, beam: 8.6, hp: 430, speed: 20, turn: 0.76, rows: 5, crew: 24, cap: 150, load: 42, price: 1900, g: 2, p: 2 },
-  { id: 'galleon', len: 37, beam: 11.2, hp: 700, speed: 17.5, turn: 0.6, rows: 6, crew: 38, cap: 240, load: 60, price: 4800, g: 3, p: 3 },
+  { id: 'sloop', len: 15, beam: 5.2, hp: 140, speed: 13, turn: 1.12, rows: 3, crew: 8, cap: 60, load: 20, price: 0, g: 0, p: 0 },
+  { id: 'brig', len: 21, beam: 6.8, hp: 260, speed: 12.4, turn: 0.94, rows: 4, crew: 14, cap: 100, load: 30, price: 650, g: 1, p: 1 },
+  { id: 'frigate', len: 29, beam: 8.6, hp: 430, speed: 12, turn: 0.76, rows: 5, crew: 24, cap: 150, load: 42, price: 1900, g: 2, p: 2 },
+  { id: 'galleon', len: 37, beam: 11.2, hp: 700, speed: 10.4, turn: 0.6, rows: 6, crew: 38, cap: 240, load: 60, price: 4800, g: 3, p: 3 },
   { id: 'tower', len: 9, beam: 9, hp: 260, speed: 0, turn: 0, rows: 0, crew: 6, cap: 0, load: 1, price: 0, g: 0, p: 0 },
-  { id: 'corsair', len: 25, beam: 6.9, hp: 270, speed: 25, turn: 1.0, rows: 4, crew: 16, cap: 80, load: 30, price: 1200, g: 1, p: 1.5 },
-  { id: 'manowar', len: 45, beam: 12.8, hp: 1050, speed: 17.5, turn: 0.52, rows: 8, crew: 56, cap: 280, load: 82, price: 9500, g: 3, p: 4.2 },
+  { id: 'corsair', len: 25, beam: 6.9, hp: 270, speed: 15, turn: 1.0, rows: 4, crew: 16, cap: 80, load: 30, price: 1200, g: 1, p: 1.5 },
+  { id: 'manowar', len: 45, beam: 12.8, hp: 1050, speed: 10.2, turn: 0.52, rows: 8, crew: 56, cap: 280, load: 82, price: 9500, g: 3, p: 4.2 },
 ];
 export const YARD = [1, 5, 2, 3, 6]; // what a shipyard sells, small to large
 export const TOWER = 4;
@@ -131,13 +131,14 @@ export function stepShip(s, inp, st, env, world, dt) {
   const sn = Math.sin(s.rot), cs = Math.cos(s.rot);
   let f = s.vx * sn + s.vz * cs, l = s.vx * cs - s.vz * sn;
   const wind = 0.86 + 0.24 * Math.cos(wrap(env.windA - s.rot)) * (0.6 + env.wind * 0.4);
-  let top = inp.sail < 0 ? -5.5 : st.speed * SAIL[inp.sail] * wind * (0.45 + 0.55 * s.rig) * (s.slow || 1) * (s.fast || 1);
-  f += (top - f) * dt * (top > f ? 0.8 + ((s.fast || 1) - 1) * 1.6 : inp.sail <= 0 ? 1.15 : 0.7);
+  let top = inp.sail < 0 ? -3.2 : st.speed * SAIL[inp.sail] * wind * (0.45 + 0.55 * s.rig) * (s.slow || 1) * (s.fast || 1);
+  f += (top - f) * dt * (top > f ? 0.55 + ((s.fast || 1) - 1) * 1.2 : inp.sail < 0 ? 0.9 : inp.sail === 0 ? 0.55 : 0.6);
   l *= Math.exp(-1.9 * dt);
   const eff = 0.45 + 0.55 * clamp(Math.abs(f) / (st.speed * 0.45 + 0.1), 0, 1);
-  const tw = -inp.turn * st.turn * eff + st.pull * clamp(f / 14, 0, 1);
+  const tw = -inp.turn * st.turn * eff + st.pull * clamp(f / 9, 0, 1);
   s.w += (tw - s.w) * dt * 3.6;
   s.rot = wrap(s.rot + s.w * dt);
+  { const e = Math.hypot(s.x, s.z) - EDGE; if (e > 0) s.rot = wrap(s.rot + clamp(wrap(Math.atan2(-s.x, -s.z) - s.rot), -1, 1) * Math.min(1, e / 70) * 0.9 * dt); } // at the end of the chart the wind turns her round; she is never pushed sideways
   const a = Math.sin(s.rot), b = Math.cos(s.rot);
   s.vx = f * a + l * b; s.vz = f * b - l * a;
   // currents: the maelstrom, and the edge of the world
@@ -147,7 +148,7 @@ export function stepShip(s, inp, st, env, world, dt) {
     const k = env.mael * smooth(330, 60, r); const ux = s.x / r, uz = s.z / r;
     cx += (-uz * 9 - ux * 3.6) * k; cz += (ux * 9 - uz * 3.6) * k;
   }
-  if (r > EDGE) { const k = (r - EDGE) * 0.16; cx -= (s.x / r) * k; cz -= (s.z / r) * k; }
+  if (r > EDGE + 150) { const k = (r - EDGE - 150) * 0.2; cx -= (s.x / r) * k; cz -= (s.z / r) * k; }
   s.x += (s.vx + cx) * dt; s.z += (s.vz + cz) * dt;
   // coast
   const c = CLASSES[s.cls]; let hit = 0;

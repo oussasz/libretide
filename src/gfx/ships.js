@@ -2,7 +2,7 @@
 import * as T from '../../vendor/three.module.min.js';
 import { Mesher, Limb } from './mesher.js';
 import { M } from './mats.js';
-import { People, POSE, lookOf } from './people.js';
+import { People, POSE, STRIDE, lookOf } from './people.js';
 import { flagGeo, waveFlag, flagMat } from './flags.js';
 import { CLASSES, TOWER, slotPos, slotCount, slotKind, hullBeam, FAC_COLOR, COLORS } from '../data.js';
 import { clamp, damp, lerp, smooth, waveHeight, maelDip, wrap, mulberry, lerpAngle } from '../core.js';
@@ -132,17 +132,18 @@ export class Ships {
   recoil(id, slots) { const v = this.V.get(id); if (v) for (const g of v.guns) if (slots(g)) g.rec = 1; }
   update(S, t, dt, ph, sea, mael, cam, night, wake, own) {
     this.glow.length = 0; let ng = 0, ny = 0; const now = performance.now(), near = cam.far || cam.h * 1.7 + 70, crewed = cam.far ? 170 : 1e9, P = this.people; P.begin();
-    for (const [id, v] of this.V) if (!S.ships.has(id)) { this.kill(v); this.V.delete(id); }
+    for (const [id, v] of this.V) if (!S.ships.has(id)) { if (!v.gone && v.grp.visible && Math.hypot(v.grp.position.x - cam.x, v.grp.position.z - cam.z) < 420 && !v.low) { v.gone = 0.001; this.mist?.(v.grp.position, CLASSES[v.cls]?.len || 20); } if (v.gone && (v.gone += dt) < 1.6) continue; this.kill(v); this.V.delete(id); } // whoever leaves is swallowed by a bank of mist
     let built = 0;
     for (const s of S.ships.values()) {
-      let v = this.V.get(s.id); const d = Math.hypot(s.x - cam.x, s.z - cam.z), show = s.vis !== false && d < near + 60; if (!v) { if (!show || (built > 1 && s !== own)) continue; v = { grp: new T.Group(), tilt: new T.Group(), y: 0, p: 0, roll: 0, fill: 0.2, seed: (s.id * 0.37) % 6 }; v.grp.add(v.tilt); this.scene.add(v.grp); this.V.set(s.id, v); }
+      let v = this.V.get(s.id); const d = Math.hypot(s.x - cam.x, s.z - cam.z), show = s.vis !== false && d < (cam.far ? 1000 : near + 60); if (!v) { if (!show || (built > 1 && s !== own)) continue; v = { grp: new T.Group(), tilt: new T.Group(), y: 0, p: 0, roll: 0, fill: 0.2, seed: (s.id * 0.37) % 6 }; v.grp.add(v.tilt); this.scene.add(v.grp); this.V.set(s.id, v); }
       v.grp.visible = show; if (!show) continue; if (v.ver !== s.ver || v.cls !== s.cls) { this.build(s, v); built++; }
+      if (v.born === undefined) v.born = s.fac === 4 && d < 700 && !s.dead ? 0 : 9; v.born += dt;
       const c = CLASSES[s.cls], sn = Math.sin(s.rot), cs = Math.cos(s.rot);
       if (s.cls === TOWER) { const o = S.world.shore(s.x, s.z).o; v.grp.position.set(s.x, o ? Math.max(0, S.world.height(o, s.x, s.z)) + 1 : 0, s.z); waveFlag(v.flag, t, S.wx.windA); v.flag.material = flagMat(s.fac, v.fk); if (s.dead) v.grp.position.y -= Math.min(9, (now - (s.sunk || now)) / 160); else if (d < near) for (let i = 0; i < 2; i++) { const a = i * 2.6 + Math.sin(t * 0.1 + i) * 0.7; P.add(TR(M4, s.x + Math.sin(a) * 2.5, v.grp.position.y + 7.05, s.z + Math.cos(a) * 2.5, a), POSE.CROSS, 0, 0, v.crew[i]); } continue; }
       const W = (x, z) => { const X = s.x + cs * x + sn * z, Z = s.z - sn * x + cs * z; return waveHeight(X, Z, ph, sea) * v.am + maelDip(X, Z, mael); }; const q = S.world.shore(s.x, s.z).d; v.am = lerp(0.3, 1, smooth(-2, 42, q));
       const L = c.len * 0.42, B = c.beam * 0.5, hb = W(0, L), hs = W(0, -L), hp = W(B, 0), hr = W(-B, 0), hc = W(0, 0), k = 1.5 + 3.5 / (1 + c.g * 0.8); let y = (hb + hs + hp + hr + hc) / 5; y = Math.max(y, Math.max(hc, hp, hr) - DECK[s.cls] * 0.62);
-      const sp = s.vx * sn + s.vz * cs; v.y = damp(v.y, y, k * 2, dt); v.p = damp(v.p, clamp(Math.atan2(hs - hb, L * 2) * 0.95 + (s.st?.trim || 0) * 0.05 - sp * 0.0016, -0.42, 0.42), k, dt); v.roll = damp(v.roll, clamp(Math.atan2(hp - hr, B * 2) * 0.55 - (s.st?.list || 0) * 0.16 + s.w * sp * 0.017 + (v.kick || 0), -0.5, 0.5), k, dt); v.kick = (v.kick || 0) * Math.exp(-3 * dt);
-      let py = v.y, px = v.p, pr = v.roll; if (s.dead) { const e = (now - (s.sunk || (s.sunk = now))) / 1000, f = smooth(0, 6.5, e); v.sd = v.sd || (s.id & 1 ? 1 : -1); py -= f * f * (c.len * 0.42 + MAST[s.cls] * 0.7); px += v.sd * f * 0.85; pr += f * 0.5 * (s.id & 2 ? 1 : -1); }
+      const sp = s.vx * sn + s.vz * cs; v.y = damp(v.y, y, k * 2, dt); v.p = damp(v.p, clamp(Math.atan2(hs - hb, L * 2) * 0.95 + (s.st?.trim || 0) * 0.03 - sp * 0.0022 + Math.sin(t * (0.95 - c.g * 0.13) + v.seed * 2) * (0.01 + sea * 0.03) * v.am, -0.46, 0.46), k, dt); v.roll = damp(v.roll, clamp(Math.atan2(hp - hr, B * 2) * 0.8 - (s.st?.list || 0) * 0.1 + s.w * sp * 0.02 + Math.sin(t * (1.25 - c.g * 0.17) + v.seed) * (0.022 + sea * 0.075) * v.am + (v.kick || 0), -0.55, 0.55), k, dt); v.kick = (v.kick || 0) * Math.exp(-3 * dt);
+      let py = v.y, px = v.p, pr = v.roll; if (v.born < 6) { const f = 1 - smooth(0, 6, v.born); py -= f * f * (c.len * 0.3 + MAST[s.cls]); px -= f * 0.5; if (Math.random() < dt * 12) this.spray?.(s.x, s.z, s.rot, 1.2, 4); } if (s.dead) { const e = (now - (s.sunk || (s.sunk = now))) / 1000, f = smooth(0, 6.5, e); v.sd = v.sd || (s.id & 1 ? 1 : -1); py -= f * f * (c.len * 0.42 + MAST[s.cls] * 0.7); px += v.sd * f * 0.85; pr += f * 0.5 * (s.id & 2 ? 1 : -1); v.low = e > 4; }
       v.grp.position.set(s.x, py, s.z); v.grp.rotation.y = s.rot; v.tilt.rotation.set(px, 0, pr, 'YXZ'); v.grp.updateMatrixWorld(true); const MW = v.tilt.matrixWorld;
       // sails: full, half, furled; they swing to catch the wind
       const wa = wrap(S.wx.windA - s.rot), yaw = clamp(wa * 0.34, -0.6, 0.6) + s.turn * -0.12, open = s.dead || s.white ? 0.2 : [0.1, 0.55, 0.8, 1][Math.max(0, s.sail)] * (0.62 + 0.38 * s.rig), ds = Math.abs(open - v.fill); v.fill = damp(v.fill, open, 1.5, dt); v.yaw = damp(v.yaw || 0, yaw, 1.3, dt); const back = Math.cos(wa) * 0.35 + 0.65, belly = (0.6 + S.wx.wind * 0.3) * back, side = Math.sin(wa) >= 0 ? 1 : -1; v.side = damp(v.side || 0, side, 2, dt);
@@ -168,20 +169,20 @@ export class Ships {
     const rail = (s, v, side, z, dy = 0) => { const c = CLASSES[s.cls]; return new T.Vector3(side * (hullBeam(c, z / c.len) - 0.12), deckY(s.cls, z) + RAIL + 0.05 + dy, z).applyMatrix4(v.tilt.matrixWorld); }, on = smooth(0, 0.9, K.t) * (1 - smooth(e.T + 0.2, e.T + 1.1, K.t)), Lm = Math.min(CLASSES[a.cls].len, CLASSES[b.cls].len);
     K.L.forEach((l, i) => { const z = (i - 1) * Lm * 0.26, A = rail(a, va, e.s, z), B = rail(b, vb, -e.s, z + (i - 1) * 0.8), k = clamp(on * 1.3 - i * 0.1, 0.02, 1), sag = 0.35 + 0.1 * Math.sin(t * 2 + i); l.lay((j) => { const f = (j / 11) * k; return [lerp(A.x, B.x, f), lerp(A.y, B.y, f) - Math.sin(f * Math.PI) * sag + (1 - k) * f * 3, lerp(A.z, B.z, f)]; }, () => 0.06); });
     const zp = Lm * 0.07, A = rail(a, va, e.s, zp), B = rail(b, vb, -e.s, zp), pl = smooth(0.7, 1.3, K.t) * (1 - smooth(e.T + 0.1, e.T + 0.7, K.t)), D = B.clone().sub(A), len = D.length() + 1.3; K.pk.visible = pl > 0.02; D.normalize(); K.pk.position.copy(A).addScaledVector(D, -0.65); K.pk.lookAt(K.pk.position.clone().add(D).add(new T.Vector3(0, (1 - pl) * 1.6, 0))); K.pk.scale.set(1.15, 1, len * lerp(0.4, 1, pl));
-    const w = clamp((K.t - 1.25) / (e.T - 1.65), 0, 1); if (w <= 0 || w >= 1) return; const inn = (s, side) => side * hullBeam(CLASSES[s.cls], 0.05) * 0.35, Pa = new T.Vector3(inn(a, e.s), deckY(a.cls, zp) + 0.05, zp).applyMatrix4(va.tilt.matrixWorld), Pb = new T.Vector3(inn(b, -e.s), deckY(b.cls, zp) + 0.05, zp).applyMatrix4(vb.tilt.matrixWorld), path = [Pa, A, B, Pb], u = w * 3, i = Math.min(2, u | 0), q = path[i].clone().lerp(path[i + 1], u - i); P.add(TR(M4, q.x, q.y + (i === 1 ? 0.08 : 0), q.z, Math.atan2(Pb.x - Pa.x, Pb.z - Pa.z), 1.06), 0, w * Pa.distanceTo(Pb) * 4.3, 0.9, K.look);
+    const w = clamp((K.t - 1.25) / (e.T - 1.65), 0, 1); if (w <= 0 || w >= 1) return; const inn = (s, side) => side * hullBeam(CLASSES[s.cls], 0.05) * 0.35, Pa = new T.Vector3(inn(a, e.s), deckY(a.cls, zp) + 0.05, zp).applyMatrix4(va.tilt.matrixWorld), Pb = new T.Vector3(inn(b, -e.s), deckY(b.cls, zp) + 0.05, zp).applyMatrix4(vb.tilt.matrixWorld), path = [Pa, A, B, Pb], u = w * 3, i = Math.min(2, u | 0), q = path[i].clone().lerp(path[i + 1], u - i); P.add(TR(M4, q.x, q.y + (i === 1 ? 0.08 : 0), q.z, Math.atan2(Pb.x - Pa.x, Pb.z - Pa.z), 1.06), 0, w * Pa.distanceTo(Pb) * STRIDE, 0.9, K.look);
   }
   man(s, v, c, t, dt, MW, P, ds, spd) { // who does what on deck right now
     const n = s.dead ? 0 : Math.min(s.crew, 6 + c.g * 5, 23), hot = v.guns.filter((g) => g.rec > 0.02), work = ds > 0.06 || Math.abs(s.turn) > 0.4; let gi = 0;
     for (let i = s.id === this.eye ? 1 : 0; i < n; i++) {
       const w = v.w[i] || (v.w[i] = { x: 0, z: v.hz, a: 0, ph: v.R[i] * 6, k: 0 }), r = v.R[i + 20], mast = v.masts[i % Math.max(1, v.masts.length)]; let x, z, a, mode = POSE.IDLE;
-      if (i === 0) { x = 0; z = v.hz - 0.55; a = 0; mode = s.white ? POSE.CROSS : POSE.STEER; }
+      if (i === 0) { x = 0; z = v.hz - 0.4; a = 0; mode = s.white ? POSE.CROSS : POSE.STEER; }
       else if (hot.length && gi < hot.length * 2 && i < n - 1) { const g = hot[(gi / 2) | 0], o = gi & 1; gi++; x = g.x - Math.sin(g.r) * (o ? 0.2 : 1.35); z = g.z - Math.cos(g.r) * (o ? 0.2 : 1.35) + (o ? 0.85 : 0.1); a = o ? g.r + (z > g.z ? Math.PI * 0.6 : 0) : g.r; mode = o ? POSE.AIM : POSE.LOAD; }
       else if (s.fixing && i % 3 === 1) { const p = v.pts[i % 16]; x = p[0] * 1.35; z = p[1]; a = x > 0 ? 1.57 : -1.57; mode = POSE.FIX; }
       else if (mast && work && i % 2) { const q = i % 4 === 1 ? 1 : -1; x = q * hullBeam(c, mast.z / c.len) * 0.62; z = mast.z - 0.6 - ((i >> 2) % 3) * 0.8; a = q > 0 ? 1.57 : -1.57; mode = POSE.HAUL; }
       else if (r < 0.3) { const p = v.pts[(i * 3) % 16]; x = Math.sign(p[0]) * (hullBeam(c, p[1] / c.len) - 0.62); z = p[1]; a = Math.sign(x) * 1.57; mode = r < 0.12 ? POSE.CROSS : POSE.IDLE; if (v.guns.some((g) => Math.abs(g.z - z) < 1 && g.x * x > 0)) x *= 0.6; }
       else { const u = t * (0.035 + r * 0.03) + i * 3.7, p = v.pts[(Math.floor(u) * 5 + i * 3) % 16]; x = p[0]; z = p[1]; a = r * 6 + Math.floor(u); }
-      const dx = x - w.x, dz = z - w.z, D = Math.hypot(dx, dz), top = hot.length || work ? 2.6 : 1.25, v1 = D > 0.12 ? Math.min(top, D * 3) : 0; if (D > 9) { w.x = x; w.z = z; } else if (v1) { w.x += (dx / D) * v1 * dt; w.z += (dz / D) * v1 * dt; }
-      const mv = v1 > 0.35; w.k = damp(w.k, mv ? clamp(v1 / 1.5, 0.5, 1.25) : 0, 9, dt); w.ph += v1 * dt * 4.3; w.a = lerpAngle(w.a, mv ? Math.atan2(dx, dz) : a, Math.min(1, dt * 7)); P.add(TR(M4, w.x, deckY(s.cls, w.z) + 0.05, w.z, w.a, 1.04).premultiply(MW), mv ? 0 : mode, w.ph, w.k, v.crew[i]);
+      const dx = x - w.x, dz = z - w.z, D = Math.hypot(dx, dz), top = hot.length || work ? 1.9 : 1.05, v1 = D > 0.12 ? (w.v = damp(w.v || 0, Math.min(top, 0.35 + D * 1.6), 5, dt)) : (w.v = 0); if (D > 9) { w.x = x; w.z = z; } else if (v1) { w.x += (dx / D) * v1 * dt; w.z += (dz / D) * v1 * dt; }
+      const mv = v1 > 0.35; w.k = damp(w.k, mv ? clamp(v1 / 1.5, 0.5, 1.25) : 0, 9, dt); w.ph += v1 * dt * STRIDE; w.a = lerpAngle(w.a, mv ? Math.atan2(dx, dz) : a, Math.min(1, dt * 4.5)); P.add(TR(M4, w.x, deckY(s.cls, w.z) + 0.05, w.z, w.a, 1.04).premultiply(MW), mv ? 0 : mode, w.ph, w.k, v.crew[i]);
     }
     void spd;
   }

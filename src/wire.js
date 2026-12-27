@@ -1,8 +1,9 @@
 // What travels between a world and the captains in it. Used by the browser and by the server.
 import { wrap, clamp } from './core.js';
 
-export const PROTO = 3; // raise it when an old page can no longer talk to a new server
-export const NEAR = 480;
+export const PROTO = 4; // raise it when an old page can no longer talk to a new server
+export const SEE = 980; // ships and beasts are sent from this far, where the haze still hides them
+export const NEAR = 480; // sounds, hits and splashes
 export const POS = new Set(['fire', 'hit', 'gnd', 'boom', 'crash', 'slam', 'bite', 'charge', 'white', 'board', 'shard', 'cross', 'crowned']);
 
 // everything a captain needs to see the world for the first time
@@ -14,8 +15,8 @@ export const newsFor = (E, pid, s) => E.filter((e) => (!e.to || e.to === pid) &&
 // ---------------------------------------------------------------- snapshot codec
 export function encodeSnap(sim, me) {
   const S = [], M = [], c = me.ship;
-  for (const s of sim.ships.values()) if (s === c || Math.hypot(s.x - c.x, s.z - c.z) < NEAR) S.push(s);
-  for (const m of sim.mons.values()) if (Math.hypot(m.x - c.x, m.z - c.z) < NEAR) M.push(m);
+  for (const s of sim.ships.values()) if (s === c || Math.hypot(s.x - c.x, s.z - c.z) < SEE) S.push(s);
+  for (const m of sim.mons.values()) if (Math.hypot(m.x - c.x, m.z - c.z) < SEE) M.push(m);
   const b = new ArrayBuffer(13 + S.length * 17 + M.length * 11), d = new DataView(b); let o = 0;
   d.setUint8(o, 1); d.setFloat64(1, sim.t); d.setUint16(9, S.length); d.setUint16(11, M.length); o = 13;
   for (const s of S) {

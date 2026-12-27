@@ -2,12 +2,12 @@
 import * as T from '../../vendor/three.module.min.js';
 
 export const U = { uT: { value: 0 }, uWind: { value: new T.Vector2(1, 0) }, uUnder: { value: 0 }, uDeepC: { value: new T.Color() }, uAbs: { value: new T.Vector3(0.3, 0.07, 0.05) }, uScat: { value: 0.1 }, uNight: { value: 0 }, uSunL: { value: new T.Color() }, uCau: { value: 1 }, tCau: { value: null } };
-export const TEX = {}, M = {};
+export const TEX = {}, M = {}, CREW = { buf: null };
 const NAMES = ['deck', 'hull', 'sail', 'foam', 'sand', 'grass', 'rock', 'reef', 'palm', 'leaf', 'spruce', 'roof', 'stone', 'smoke', 'burst', 'skin'];
 
 export async function loadTextures(tick = () => {}) {
-  const L = new T.TextureLoader(); let n = 0;
-  await Promise.all(NAMES.map(async (k) => { const t = await L.loadAsync(`assets/t/${k}.webp`); t.colorSpace = k === 'foam' ? T.NoColorSpace : T.SRGBColorSpace; t.wrapS = t.wrapT = /palm|leaf|spruce|smoke|burst/.test(k) ? T.ClampToEdgeWrapping : T.RepeatWrapping; t.anisotropy = 6; TEX[k] = t; tick(++n / NAMES.length); }));
+  const L = new T.TextureLoader(); let n = 0; const all = NAMES.length + 1;
+  await Promise.all([fetch('assets/crew.bin').then((r) => r.arrayBuffer()).then((b) => { CREW.buf = b; tick(++n / all); }), ...NAMES.map(async (k) => { const t = await L.loadAsync(`assets/t/${k}.webp`); t.colorSpace = k === 'foam' ? T.NoColorSpace : T.SRGBColorSpace; t.wrapS = t.wrapT = /palm|leaf|spruce|smoke|burst/.test(k) ? T.ClampToEdgeWrapping : T.RepeatWrapping; t.anisotropy = 6; TEX[k] = t; tick(++n / all); })]);
   U.tCau.value = TEX.foam; build();
 }
 

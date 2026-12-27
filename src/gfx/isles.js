@@ -3,7 +3,7 @@ import * as T from '../../vendor/three.module.min.js';
 import { Mesher } from './mesher.js';
 import { M, TEX, dress } from './mats.js';
 import { flagGeo, waveFlag, flagMat } from './flags.js';
-import { lookOf, POSE } from './people.js';
+import { lookOf, POSE, STRIDE } from './people.js';
 import { clamp, noise, smooth, fbm, mulberry } from '../core.js';
 export { flagGeo, waveFlag };
 
@@ -131,7 +131,7 @@ export class Isles {
   }
   people(P, t, cam) { // townsfolk
     const M4 = (this.M4 ||= new T.Matrix4()), Q = (this.Q ||= new T.Quaternion()), V = (this.V3 ||= new T.Vector3()), S = (this.S ||= new T.Vector3(1.04, 1.04, 1.04)); if (cam.h > 135) return;
-    for (const v of this.live.values()) for (const f of v.folk) { let [x, z] = f.p, a = f.a, w = 0, ph = 0; if (Math.hypot(v.o.x + x - cam.x, v.o.z + z - cam.z) > cam.h * 1.7) continue; if (f.path) { const n = f.path.length, u = (t * 0.1 + f.u) % (n * 2 - 2), k = Math.floor(u), i = k < n - 1 ? k : 2 * n - 2 - k, j = k < n - 1 ? i + 1 : i - 1, e = Math.min(1, (u - k) * 1.35), A = f.path[i], B = f.path[j]; x = A[0] + (B[0] - A[0]) * e; z = A[1] + (B[1] - A[1]) * e; a = Math.atan2(B[0] - A[0], B[1] - A[1]); w = e < 1 ? 0.8 : 0; ph = e * Math.hypot(B[0] - A[0], B[1] - A[1]) * 4.3; } P.add(M4.compose(V.set(v.o.x + x, f.y, v.o.z + z), Q.setFromAxisAngle(up3, a), S), f.m, ph, w, f.look); }
+    for (const v of this.live.values()) for (const f of v.folk) { let [x, z] = f.p, a = f.a, w = 0, ph = 0; if (Math.hypot(v.o.x + x - cam.x, v.o.z + z - cam.z) > cam.h * 1.7) continue; if (f.path) { const n = f.path.length, u = (t * 0.1 + f.u) % (n * 2 - 2), k = Math.floor(u), i = k < n - 1 ? k : 2 * n - 2 - k, j = k < n - 1 ? i + 1 : i - 1, e = Math.min(1, (u - k) * 1.35), A = f.path[i], B = f.path[j]; x = A[0] + (B[0] - A[0]) * e; z = A[1] + (B[1] - A[1]) * e; a = Math.atan2(B[0] - A[0], B[1] - A[1]); w = e < 1 ? 0.8 : 0; ph = e * Math.hypot(B[0] - A[0], B[1] - A[1]) * STRIDE; } P.add(M4.compose(V.set(v.o.x + x, f.y, v.o.z + z), Q.setFromAxisAngle(up3, a), S), f.m, ph, w, f.look); }
   }
 }
 const up3 = new T.Vector3(0, 1, 0); void up; void M;
