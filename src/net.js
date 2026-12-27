@@ -1,10 +1,10 @@
 // Host and guest sessions. Both expose the same view to the renderer and the UI.
-import { World, wrap, lerp, lerpAngle, clamp, weather } from './core.js';
+import { World, lerp, lerpAngle, clamp, weather } from './core.js';
 import { Sim, STEP } from './sim.js';
-import { shipStats, stepShip, CLASSES, TOWER } from './data.js';
+import { shipStats, stepShip, TOWER } from './data.js';
+import { encodeSnap, decodeSnap, welcome, captains, newsFor, PROTO } from './wire.js';
 
-const PREFIX = 'blacktide-v2-', NEAR = 480;
-const POS = new Set(['fire', 'hit', 'gnd', 'boom', 'crash', 'slam', 'bite', 'charge', 'white', 'board', 'shard', 'cross', 'crowned']);
+const PREFIX = 'blacktide-v2-';
 
 let peerLib;
 const loadPeer = () => peerLib || (peerLib = new Promise((ok, no) => { if (window.Peer) return ok(window.Peer); const s = document.createElement('script'); s.src = 'vendor/peerjs.min.js'; s.onload = () => ok(window.Peer); s.onerror = () => { peerLib = null; no(new Error('peerjs')); }; document.head.append(s); }));
@@ -23,31 +23,6 @@ export const store = {
   },
   del(id) { localStorage.removeItem('bt.w.' + id); localStorage.setItem('bt.worlds', JSON.stringify(this.list().filter((w) => w.id !== id))); },
 };
-
-// ---------------------------------------------------------------- snapshot codec
-export function encodeSnap(sim, me) {
-  const S = [], M = [], c = me.ship;
-  for (const s of sim.ships.values()) if (s === c || Math.hypot(s.x - c.x, s.z - c.z) < NEAR) S.push(s);
-  for (const m of sim.mons.values()) if (Math.hypot(m.x - c.x, m.z - c.z) < NEAR) M.push(m);
-  const b = new ArrayBuffer(13 + S.length * 17 + M.length * 11), d = new DataView(b); let o = 0;
-  d.setUint8(o, 1); d.setFloat64(1, sim.t); d.setUint16(9, S.length); d.setUint16(11, M.length); o = 13;
-  for (const s of S) {
-    const sn = Math.sin(s.rot), cs = Math.cos(s.rot), f = s.vx * sn + s.vz * cs, l = s.vx * cs - s.vz * sn;
-    d.setUint16(o, s.id); d.setInt16(o + 2, s.x * 6); d.setInt16(o + 4, s.z * 6); d.setInt16(o + 6, wrap(s.rot) * 10000); d.setInt8(o + 8, clamp(f * 3.5, -127, 127)); d.setInt8(o + 9, clamp(l * 3.5, -127, 127)); d.setInt8(o + 10, clamp(s.w * 60, -127, 127));
-    d.setInt8(o + 11, s.sail); d.setUint8(o + 12, (s.white ? 1 : 0) | (s.dead ? 2 : 0) | (s.fixing ? 4 : 0) | (s.safe > 0 ? 8 : 0)); d.setUint8(o + 13, clamp(Math.ceil((s.hull / s.max) * 250), 0, 250)); d.setUint8(o + 14, s.rig * 250); d.setUint8(o + 15, Math.min(255, s.crew)); d.setInt8(o + 16, s.turn * 100); o += 17;
-  }
-  for (const m of M) { d.setUint16(o, m.id); d.setInt16(o + 2, m.x * 6); d.setInt16(o + 4, m.z * 6); d.setInt16(o + 6, wrap(m.rot) * 10000); d.setUint8(o + 8, m.st); d.setUint8(o + 9, clamp((m.hp / m.max) * 250, 0, 250)); d.setUint8(o + 10, 0); o += 11; }
-  return b;
-}
-export function decodeSnap(b) {
-  const d = new DataView(b), r = { t: d.getFloat64(1), S: [], M: [] }, ns = d.getUint16(9), nm = d.getUint16(11); let o = 13;
-  for (let i = 0; i < ns; i++, o += 17) {
-    const rot = d.getInt16(o + 6) / 10000, f = d.getInt8(o + 8) / 3.5, l = d.getInt8(o + 9) / 3.5, sn = Math.sin(rot), cs = Math.cos(rot), fl = d.getUint8(o + 12);
-    r.S.push({ id: d.getUint16(o), x: d.getInt16(o + 2) / 6, z: d.getInt16(o + 4) / 6, rot, vx: f * sn + l * cs, vz: f * cs - l * sn, w: d.getInt8(o + 10) / 60, sail: d.getInt8(o + 11), white: fl & 1, dead: fl & 2, fixing: fl & 4, safe: fl & 8, hull: d.getUint8(o + 13) / 250, rig: d.getUint8(o + 14) / 250, crew: d.getUint8(o + 15), turn: d.getInt8(o + 16) / 100 });
-  }
-  for (let i = 0; i < nm; i++, o += 11) r.M.push({ id: d.getUint16(o), x: d.getInt16(o + 2) / 6, z: d.getInt16(o + 4) / 6, rot: d.getInt16(o + 6) / 10000, st: d.getUint8(o + 8), hp: d.getUint8(o + 9) / 250 });
-  return r;
-}
 
 class Session {
   constructor() { this.ships = new Map(); this.mons = new Map(); this.items = new Map(); this.time = 0; this.me = null; this.story = null; this.players = []; this.board = []; this.evn = null; this.listeners = []; this.input = {}; this.status = 'off'; }
@@ -75,7 +50,7 @@ export class HostSession extends Session {
   constructor(save, me, online) {
     super(); this.host = true; this.save = save; this.code = save.id; this.seed = save.seed; this.pid = me.pid; this.links = new Map();
     this.sim = new Sim(save); this.world = this.sim.world; this.acc = 0; this.last = performance.now(); this.snapT = this.meT = this.plT = 0; this.saveT = this.bakT = 0;
-    this.story = this.sim.storyState(); this.p = this.sim.addPlayer(me.pid, me.name, me.color); this.boot = false;
+    this.story = this.sim.storyState(); this.p = this.sim.addPlayer(me.pid, me.name, me.color, me); this.boot = false;
     // a worker keeps the world alive while the tab is hidden
     try { this.tick = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'], { type: 'text/javascript' }))); this.tick.onmessage = () => this.pump(); } catch { this.iv = setInterval(() => this.pump(), 33); }
     this.bye = () => this.persist(); addEventListener('pagehide', this.bye);
@@ -99,8 +74,8 @@ export class HostSession extends Session {
     if (d.k === 'hello') {
       if (l.pid) return; if (this.sim.players.size >= 9) { l.send(JSON.stringify({ k: 'full' })); return; }
       const pid = String(d.pid || '').slice(0, 40); if (!pid) return; const dup = [...this.links.values()].find((o) => o !== l && o.pid === pid); if (dup) this.drop(dup); if (pid === this.pid) { l.send(JSON.stringify({ k: 'self' })); return; }
-      this.sim.addPlayer(pid, d.name, d.color); this.flush(); l.pid = pid;
-      l.send(JSON.stringify({ k: 'welcome', name: this.save.name, seed: this.seed, t: this.sim.t, story: this.sim.storyState(), ships: [...this.sim.ships.values()].map((s) => this.sim.metaOf(s)), mons: [...this.sim.mons.values()].map((o) => this.sim.monMeta(o)), items: [...this.sim.items.values()].map((i) => ({ id: i.id, t: i.t, x: i.x, z: i.z })), me: this.sim.priv(this.sim.players.get(pid)), fresh: !this.save.players[pid]?.seen }));
+      this.sim.addPlayer(pid, d.name, d.color, d); this.flush(); l.pid = pid;
+      l.send(JSON.stringify(welcome(this.sim, pid, { name: this.save.name, fresh: !this.save.players[pid]?.seen })));
       this.save.players[pid].seen = 1; this.save.shared = 1; l.bak = 1;
     } else if (!l.pid) return;
     else if (d.k === 'in') this.sim.setInput(l.pid, d.i);
@@ -111,7 +86,7 @@ export class HostSession extends Session {
   cmd(...c) { this.sim.cmd(this.pid, c); }
   flush() {
     const E = this.sim.ev; if (!E.length) return; this.sim.ev = [];
-    for (const l of this.links.values()) { if (!l.pid) continue; const s = this.sim.players.get(l.pid)?.ship; const L = E.filter((e) => (!e.to || e.to === l.pid) && !(s && POS.has(e.k) && Math.hypot(e.x - s.x, e.z - s.z) > NEAR)); if (L.length) l.send(JSON.stringify({ k: 'ev', l: L })); }
+    for (const l of this.links.values()) { if (!l.pid) continue; const s = this.sim.players.get(l.pid)?.ship; const L = newsFor(E, l.pid, s); if (L.length) l.send(JSON.stringify({ k: 'ev', l: L })); }
     for (const e of E) if (!e.to || e.to === this.pid) this.handle(e);
   }
   pump() {
@@ -120,7 +95,7 @@ export class HostSession extends Session {
     this.flush();
     if (this.snapT > 0.08) { this.snapT = 0; for (const l of this.links.values()) { const p = l.pid && this.sim.players.get(l.pid); if (p?.ship) l.send(encodeSnap(this.sim, p)); } }
     if (this.meT > 0.15) { this.meT = 0; this.me = this.sim.priv(this.p); for (const l of this.links.values()) { const p = l.pid && this.sim.players.get(l.pid); if (!p?.ship) continue; const j = JSON.stringify({ k: 'me', d: this.sim.priv(p) }); if (j !== l.lastMe) { l.lastMe = j; l.send(j); } if (l.key.startsWith('bc') && now - l.seen > 15000) this.drop(l); } }
-    if (this.plT > 0.5) { this.plT = 0; this.players = [...this.sim.players.values()].map((p) => ({ pid: p.pid, n: p.r.name, c: p.r.color, x: Math.round(p.ship.x), z: Math.round(p.ship.z), sid: p.ship.id, cls: p.ship.cls, ab: p.aboard || '' })); this.board = this.sim.board9(); this.evn = this.sim.evState(); const j = JSON.stringify({ k: 'pl', l: this.players, b: this.board, e: this.evn }); for (const l of this.links.values()) if (l.pid) l.send(j); }
+    if (this.plT > 0.5) { this.plT = 0; this.players = captains(this.sim); this.board = this.sim.board9(); this.evn = this.sim.evState(); const j = JSON.stringify({ k: 'pl', l: this.players, b: this.board, e: this.evn }); for (const l of this.links.values()) if (l.pid) l.send(j); }
     if (this.saveT > 12) this.persist();
     if (this.bakT > 60 || [...this.links.values()].some((l) => l.bak === 1)) { this.bakT = 0; const j = JSON.stringify({ k: 'sv', g: this.sim.save() }); for (const l of this.links.values()) if (l.pid) { l.bak = 2; l.send(j); } }
   }
@@ -192,4 +167,22 @@ export class GuestSession extends Session {
   }
   close() { this.closed = true; this.tick?.terminate(); if (this.bye) removeEventListener('pagehide', this.bye); try { this.link?.close(); } catch { /* gone */ } setTimeout(() => { this.bc?.close(); this.peer?.destroy(); }, 100); }
 }
-void CLASSES;
+
+// ---------------------------------------------------------------- a sea on the server
+const WHY = { full: 1, gone: 1, banned: 1, busy: 1, old: 1, auth: 1, kicked: 1, idle: 1, twice: 1 };
+export class NetSession extends GuestSession {
+  constructor(url, code, me, token) { super(code, me); this.net = true; this.url = url; this.token = token; }
+  connect(timeout = 10000) {
+    return new Promise((ok, no) => {
+      let done = false; const w = (this.ws = new WebSocket(this.url)); w.binaryType = 'arraybuffer';
+      const fail = (e) => { if (done) return; done = true; clearTimeout(tm); this.close(); no(new Error(e)); }, tm = setTimeout(() => fail('timeout'), timeout);
+      this.link = { send: (m) => { if (w.readyState === 1) w.send(m); }, close: () => w.close() };
+      w.onopen = () => w.send(JSON.stringify({ k: 'hello', v: PROTO, room: this.code, token: this.token }));
+      w.onmessage = ({ data }) => {
+        if (typeof data !== 'string') { if (this.seed !== undefined) this.snap(data); return; }
+        const d = JSON.parse(data); if (d.k === 'welcome') { done = true; clearTimeout(tm); this.info = d.info; this.welcome(d); ok(this); } else if (d.k === 'bye') { this.why = WHY[d.why] ? d.why : ''; if (!done) fail(this.why || 'closed'); else this.lost(); } else if (d.k === 'info') this.info = d.info; else if (this.seed !== undefined) this.recv(d);
+      };
+      w.onclose = () => { if (done) this.lost(); else fail('closed'); };
+    });
+  }
+}

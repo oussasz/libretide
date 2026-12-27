@@ -1,12 +1,15 @@
 // Everything drawn over the sea: HUD, story, port, workshop.
 import { CAPITALS, clamp, dist } from './core.js';
-import { CLASSES, MODULES, TOWER, slotCount, slotKind, slotPos, fits, hullBeam, shipStats, goodsPrice, PRICES, FAC_COLOR, COLORS, YARD, PERKS, TUNES, TUNE_MAX, tuneCost, levelOf, rankOf } from './data.js';
+import { CLASSES, MODULES, TOWER, slotCount, slotKind, slotPos, fits, hullBeam, shipStats, goodsPrice, PRICES, FAC_COLOR, COLORS, YARD, PERKS, TUNES, TUNE_MAX, tuneCost, levelOf, rankOf, SKIN_LVL, N_FACE } from './data.js';
 import { DLG, WHO, FACN, SHIPN, SHIPD, MOD, MONN, BARK, EVT, PERKN, TUNEN, SKINN, LMN, cap } from './text.js';
 import { Chart } from './chart.js';
 import { MiniMap } from './minimap.js';
+import { NAME } from './config.js';
+import { flagSrc } from './flags.js';
 
 export { COLORS };
 export const pcol = (c) => COLORS[(c | 0) % COLORS.length];
+export const face = (av, c, k = '') => `<img class="av ${k}" src="assets/a/${(av | 0) % N_FACE}.webp" alt="" style="border-color:${pcol(c)}">`;
 const P = {
   hull: 'M3 11h14c-1 4-3 5-7 5s-6-1-7-5zM10 3v8M10 4l5 5h-5', rig: 'M10 2v16M10 4c5 2 6 6 6 9h-6M8 6c-3 2-4 4-4 7h4', crew: 'M10 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 17c0-4 3-6 6-6s6 2 6 6', food: 'M5 13c-2-4 1-9 6-9 4 0 6 3 4 7-2 3-7 5-10 2zM5 13l-2 3', water: 'M10 2c3 4 5 7 5 10a5 5 0 0 1-10 0c0-3 2-6 5-10z',
   wood: 'M3 7l11-3 3 3-11 3zM6 10v5l11-3V7M3 7v5l3 3', shot: 'M10 16a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11zM8 8c1-1 2-1 3-1', gold: 'M10 6c4 0 6-1 6-2s-2-2-6-2-6 1-6 2 2 2 6 2zM4 4v5c0 1 2 2 6 2s6-1 6-2V4M4 9v5c0 1 2 2 6 2s6-1 6-2V9', goods: 'M3 7l7-4 7 4v7l-7 4-7-4zM3 7l7 4 7-4M10 11v7',
@@ -35,7 +38,7 @@ export class UI {
       <div id="mid"><div id="hint"></div><div id="prompt" hidden></div><div id="sails"></div></div><div id="ammo"></div><div id="mini" data-a="map" title="Open the chart"><canvas></canvas></div><div id="cam"></div>
       <div id="dlg" hidden><img alt=""><div><b></b><p></p></div></div><div id="bark" hidden></div>`;
     this.$ = (s) => this.hud.querySelector(s); this.pan = el('div', '', this.root); this.pan.id = 'panel'; this.pan.hidden = true; this.map = new Chart(this, this.root); this.mini = new MiniMap(this, this.$('#mini canvas')); this.modal = el('div', '', this.root); this.modal.id = 'modal'; this.modal.hidden = true;
-    const act = (e) => { const b = e.target.closest?.('[data-a]'); if (!b || b.disabled) return; if (e.type === 'click' ? e.detail !== 0 : e.button) return; const [n, ...a] = b.dataset.a.split('|'); this.do(n, a.map((v) => (v !== '' && isFinite(v) ? +v : v))); };
+    const act = (e) => { const b = e.target.closest?.('[data-a]'); if (!b || b.disabled) return; if (e.type === 'click' ? e.detail !== 0 : e.button) return; const [n, ...a] = b.dataset.a.split('|'); this.do(n, a.map((v) => (/^-?\d+(\.\d+)?$/.test(v) ? +v : v))); };
     for (const r of [this.root, this.hud]) { r.addEventListener('pointerdown', act); r.addEventListener('click', act); r.addEventListener('contextmenu', (e) => e.preventDefault()); }
     this.root.addEventListener('input', (e) => { const k = e.target.dataset?.set; if (k) { this.app.set[k] = e.target.type === 'checkbox' ? +e.target.checked : +e.target.value; this.app.saveSet(); } });
     this.ci = this.$('#chat input'); this.ci.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { const t = this.ci.value.trim(); if (t) this.S.cmd('chat', t); this.chat(0); } if (e.key === 'Escape') this.chat(0); }); this.ci.addEventListener('blur', () => this.chat(0));
@@ -48,7 +51,7 @@ export class UI {
   // ------------------------------------------------------------ actions
   do(n, a) {
     const S = this.S, A = this.app;
-    if (n === 'ptab') this.ptab = a[0]; else if (n === 'map') this.map.show(!this.map.on); else if (n === 'how') { this.modal.hidden = true; A.set.how = 1; A.saveSet(); A.pause(false); }
+    if (n === 'ptab') this.ptab = a[0]; else if (n === 'map') this.map.show(!this.map.on); else if (n === 'how') { this.modal.hidden = true; if (S) { A.set.how = 1; A.saveSet(); A.pause(false); } }
     else if (n === 'ans') { const q = S.me?.ask; if (q) S.cmd(a[0], q.from); }
     else if (n === 'c') { S.cmd(...a); if (a[0] === 'war' || a[0] === 'board' || (a[0] === 'hail' && a[2] !== 'trade' && a[2] !== 'gift')) this.close(); }
     else if (n === 'tab') { this.tab = a[0]; this.slot = -1; } else if (n === 'slot') this.slot = this.slot === a[0] ? -1 : a[0]; else if (n === 'buyfit') { S.cmd('mod', a[0]); S.cmd('fit', this.slot, a[0]); }
@@ -77,7 +80,7 @@ export class UI {
   pop(t) { const e = el('div', 'pop', this.$('#mid')); e.textContent = t; setTimeout(() => e.remove(), 1500); }
   how() {
     const K = [[`${key('KeyW')} ${key('KeyA')} ${key('KeyS')} ${key('KeyD')}`, 'sail'], ['Mouse', 'look, aim, fire'], ['Shift', 'burst of speed'], [key('KeyV'), 'change camera'], [key('KeyE'), 'act'], [key('KeyM'), 'chart']];
-    this.box('how', `<h2>Be the name they whisper</h2><ol><li><b>Earn fame.</b> Every ship you sink, treasure you dig up and race you win counts. Fame gives levels, and levels make you stronger.</li><li><b>Watch the right side.</b> A treasure ship, a race, a monster or a cursed crown turns up every few minutes. Get there first.</li><li><b>Take the ports.</b> There are ${CAPITALS.length} of them. Win the fight for one and its waters are yours.</li></ol><dl>${K.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><div class="col" style="margin:22px 0 0"><button class="pri" data-a="how">Set sail</button></div>`);
+    this.box('how', `<h2>Be the name they whisper</h2><ol><li><b>Earn fame.</b> Every ship you sink, treasure you dig up and race you win counts. Fame gives levels, and levels make you stronger.</li><li><b>Watch the right side.</b> A treasure ship, a race, a monster or a cursed crown turns up every few minutes. Get there first.</li><li><b>Take the ports.</b> There are ${CAPITALS.length} of them. Win the fight for one and its waters are yours.</li></ol><dl>${K.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><div class="col" style="margin:22px 0 0"><button class="pri" data-a="how">${this.S ? 'Set sail' : 'Got it'}</button></div>`);
   }
   bark(k, gap = 25) {
     const t = performance.now() / 1000; if (this.line || (this.barkT[k] || 0) > t || (this.barkT.any || 0) > t) return;
@@ -113,8 +116,8 @@ export class UI {
     const g = (this.g0 = this.goal()), gd = g && g.x !== undefined && m ? Math.max(0, dist(g, m) - (g.r || 0)) : 0, gt = g ? [g.s, g.n, g.x !== undefined ? miles(gd) : ''].filter(Boolean).join('  ·  ') : ''; set('obj', `${g?.t}|${gt}`, () => { this.$('#obj b').textContent = g?.t || ''; this.$('#obj span').textContent = gt; this.$('#obj').classList.toggle('war', !!g?.war); });
     this.prompt(me); this.marks(S, V, m, g); if (m) this.mini.draw(S, V, m, g); this.request(me); this.event(S, me, m, set);
     set('pl', JSON.stringify([S.board, S.players.map((p) => [p.pid, p.ab]), S.evn?.by]) + S.status, () => {
-      const on = new Map(S.players.map((p) => [p.pid, p])), L = S.board.filter((b) => on.has(b.pid) || b.f > 0).slice(0, 9), top = L[0]?.f > 0 ? L[0].pid : '';
-      this.$('#crewl').innerHTML = `<header>Captains<small>fame</small></header><ol>${L.map((b) => { const p = on.get(b.pid), at = p?.ab ? S.players.find((q) => q.pid === p.ab)?.n : ''; return `<li class="${b.pid === S.pid ? 'me' : ''} ${p ? '' : 'off'}"><i style="background:${pcol(b.c)}"></i><b>${esc(b.n)}</b>${b.pid === top && L.length > 1 ? '<svg class="cr" viewBox="0 0 20 16" aria-label="Leader"><path d="M2 14h16l1.5-10-5.5 4L10 1 6 8 .5 4z"/></svg>' : ''}<small>${at ? `with ${esc(at)}` : p ? `lvl ${levelOf(b.f)}` : 'away'}</small><em>${b.f}</em></li>`; }).join('')}</ol><button data-a="invite">Invite friends <b>${S.code}</b></button>${S.host && S.status === 'offline' ? '<small>No connection. Friends cannot join right now.</small>' : ''}`;
+      const on = new Map(S.players.map((p) => [p.pid, p])), A = S.board.filter((b) => on.has(b.pid) || (b.f > 0 && !S.net)), L = A.slice(0, 9); { const i = A.findIndex((b) => b.pid === S.pid); if (i >= 9) L[8] = A[i]; } const more = A.length - L.length; const top = L[0]?.f > 0 ? L[0].pid : '';
+      this.$('#crewl').innerHTML = `<header>Captains${S.net ? ` ${S.players.length}/${S.info?.max || 20}` : ''}<small>fame</small></header><ol>${L.map((b) => { const p = on.get(b.pid), at = p?.ab ? S.players.find((q) => q.pid === p.ab)?.n : ''; return `<li class="${b.pid === S.pid ? 'me' : ''} ${p ? '' : 'off'}">${face(b.av, b.c)}${b.fl ? `<img class="fl" src="${flagSrc(b.fl)}" alt="">` : ''}<b>${esc(b.n)}</b>${b.pid === top && L.length > 1 ? '<svg class="cr" viewBox="0 0 20 16" aria-label="Leader"><path d="M2 14h16l1.5-10-5.5 4L10 1 6 8 .5 4z"/></svg>' : ''}<small>${at ? `with ${esc(at)}` : p ? `lvl ${levelOf(b.f)}` : 'away'}</small><em>${b.f}</em></li>`; }).join('')}</ol>${more > 0 ? `<small class="mo">and ${more} more</small>` : ''}<button data-a="invite">Invite friends <b>${S.code}</b></button>${S.host && S.status === 'offline' ? '<small>No connection. Friends cannot join right now.</small>' : ''}`;
     });
     if (this.panel) this.drawPanel(me, m); this.map.draw(m, g); this.$('#hurt').style.opacity = me.dead ? 0 : clamp((0.4 - me.hull / me.max) * 2.2, 0, 0.75);
     if (S.story.step === 7 && !this.line && !this.q.length && this.modal.hidden && !this.shownEnd) { this.shownEnd = true; setTimeout(() => this.S === S && S.story.step === 7 && this.endChoice(), 700); }
@@ -127,7 +130,7 @@ export class UI {
   request(me) { // someone wants something from you
     const q = me.ask, e = this.$('#ask'), k = q ? q.from + q.k : '';
     if (this.sig.ask !== k) {
-      this.sig.ask = k; e.hidden = !q; if (q) { const T = { join: ['wants to come aboard your ship', 'Let them aboard'], bring: ['invites you aboard their ship', 'Go aboard'], duel: ['challenges you to a duel. Nobody drowns, the winner takes the glory.', 'Fight'] }[q.k]; e.innerHTML = `<p><i style="background:${pcol(q.c)}"></i><b>${esc(q.n)}</b> ${T[0]}</p><div><button class="pri" data-a="ans|yes"><kbd>${key('KeyY')}</kbd>${T[1]}</button><button data-a="ans|no"><kbd>${key('KeyN')}</kbd>Not now</button></div><u><i></i></u>`; }
+      this.sig.ask = k; e.hidden = !q; if (q) { const T = { join: ['wants to come aboard your ship', 'Let them aboard'], bring: ['invites you aboard their ship', 'Go aboard'], duel: ['challenges you to a duel. Nobody drowns, the winner takes the glory.', 'Fight'] }[q.k]; e.innerHTML = `<p>${face(this.S.players.find((p) => p.pid === q.from)?.av, q.c, 'lg')}<b>${esc(q.n)}</b> ${T[0]}</p><div><button class="pri" data-a="ans|yes"><kbd>${key('KeyY')}</kbd>${T[1]}</button><button data-a="ans|no"><kbd>${key('KeyN')}</kbd>Not now</button></div><u><i></i></u>`; }
     }
     if (q) e.lastChild.firstChild.style.transform = `scaleX(${clamp(q.t / 25, 0, 1)})`;
   }
@@ -217,7 +220,7 @@ export class UI {
   pips(l, n) { return `<span class="pips">${Array.from({ length: n }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span>`; }
   p_captain(me) {
     return `<div class="fam"><b>${me.lvl}</b><div><strong>${rankOf(me.lvl)}</strong><span>${me.fame} fame, ${me.hi - me.fame} more for level ${me.lvl + 1}</span><u><i style="width:${clamp((me.fame - me.lo) / (me.hi - me.lo || 1), 0, 1) * 100}%"></i></u></div></div><h3>Skills${me.pts ? ` <em>${me.pts} to spend</em>` : ''}</h3>${Object.keys(PERKS).map((k) => { const l = me.perks[k] || 0; return this.row(`${PERKN[k][0]} ${this.pips(l, PERKS[k])}`, PERKN[k][1], l >= PERKS[k] ? '<em>Mastered</em>' : this.bt('Learn', `c|perk|${k}`, !me.pts, me.pts ? 'pri' : '')); }).join('')}
-      <h3>Paint</h3><div class="paint">${SKINN.map((n, i) => { const need = 1 + i * 2, ok = me.lvl >= need; return `<button data-a="c|skin|${i}" class="s${i} ${me.skin === i ? 'on' : ''}" ${ok ? '' : 'disabled'}><i></i>${n}<small>${me.skin === i ? 'yours' : ok ? '' : `level ${need}`}</small></button>`; }).join('')}</div>`;
+      <h3>Paint</h3><div class="paint">${SKINN.map((n, i) => { const need = SKIN_LVL[i], ok = me.lvl >= need; return `<button data-a="c|skin|${i}" class="s${i} ${me.skin === i ? 'on' : ''}" ${ok ? '' : 'disabled'}><i></i>${n}<small>${me.skin === i ? 'yours' : ok ? '' : `level ${need}`}</small></button>`; }).join('')}</div>`;
   }
   p_ship(me, m) {
     return `<header><div><h2>${me.aboard ? `${esc(m.name)}'s ship` : `Your ${SHIPN[m.cls].toLowerCase()}`}</h2><p>The hold takes ${me.cap} of each</p></div><strong>${this.gp(me.gold)}</strong></header><nav>${[['ship', 'Ship'], ['captain', me.pts ? `Captain <em>${me.pts}</em>` : 'Captain']].map(([k, n]) => `<button data-a="ptab|${k}" class="${(this.ptab || 'ship') === k ? 'on' : ''}">${n}</button>`).join('')}</nav>${this.ptab === 'captain' ? this.p_captain(me) : `${this.t_workshop(me, m)}${me.esc.length ? `<h3>Your fleet</h3>${me.esc.map((e) => this.row(esc(e.n), `${SHIPN[e.c]}, hull ${e.h}%`, this.bt('Let go', `c|dismiss|${e.id}`))).join('')}` : ''}${me.quests.length ? `<h3>Contracts</h3>${me.quests.map((q) => this.row(...this.qtext(q), this.gp(q.g))).join('')}` : ''}<h3>What they think of you</h3>${[1, 2, 3].map((f) => `<div class="st bal"><span>${FACN[f]}</span><u><i style="left:${50 + me.rep[f] * 0.46}%;background:${FAC_COLOR[f]}"></i></u><em>${me.rep[f] < -25 ? 'enemy' : me.rep[f] > 25 ? 'friend' : 'wary'}</em></div>`).join('')}`}`;
@@ -234,5 +237,5 @@ export class UI {
   endChoice() { this.box('end', '<img src="assets/p/admiral.webp" alt=""><h2>The Tide Compass</h2><p>It hums in your hand. Below the hull, ten thousand faces are waiting.</p><div class="two"><button data-a="end|break"><b>Break it</b><span>The drowned rest. Their waters are free.</span></button><button data-a="end|keep"><b>Keep it</b><span>The drowned never attack you again. They serve.</span></button></div>'); }
   settings() { const s = this.app.set, r = (k, n) => `<label class="vol">${n}<input type="range" min="0" max="1" step="0.05" value="${s[k]}" data-set="${k}"></label>`; return r('music', 'Music') + r('sfx', 'Sea and guns') + r('voice', 'Voices') + `<label class="vol">Aim help<input type="checkbox" ${s.assist ? 'checked' : ''} data-set="assist"></label>`; }
   keys() { const K = [[`${key('KeyW')} ${key('KeyS')}`, 'sails'], [`${key('KeyA')} ${key('KeyD')}`, 'steer'], ['Mouse', 'aim, left button fires'], ['Right button', 'mortar'], ['Shift', 'burst of speed'], [key('KeyV'), 'change camera'], [key('KeyQ'), 'look behind'], ['1 2 3', 'kind of shot'], [key('KeyE'), 'act'], [key('KeyR'), 'hold to repair'], [key('KeyC'), 'your ship'], [key('KeyM'), 'chart'], ['Wheel', 'zoom'], ['Middle button', 'point something out'], ['Enter', 'chat']]; return `<dl>${K.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`; }
-  menu() { this.box('menu', `<h2>${esc(this.S.save?.name || this.S.worldName || 'Black Tide')}</h2><div class="col"><button class="pri" data-a="x">Back to the sea</button><button data-a="invite">Copy invite link</button><button data-a="full">Full screen</button><button data-a="quit">Save and leave</button></div>${this.settings()}${this.keys()}`); }
+  menu() { this.box('menu', `<h2>${esc(this.S.save?.name || this.S.info?.name || this.S.worldName || NAME)}</h2><div class="col"><button class="pri" data-a="x">Back to the sea</button><button data-a="invite">Copy invite link</button><button data-a="full">Full screen</button><button data-a="quit">Save and leave</button></div>${this.app.H.owner(this.S)}${this.settings()}${this.keys()}`); }
 }

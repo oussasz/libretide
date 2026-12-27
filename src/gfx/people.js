@@ -1,4 +1,5 @@
 // Real human figures: 1.75 m tall, jointed, posed on the GPU. One draw call for every sailor on screen.
+import { FACES } from '../data.js';
 import * as T from '../../vendor/three.module.min.js';
 import { U, dress } from './mats.js';
 import { mulberry } from '../core.js';
@@ -57,4 +58,4 @@ export class People {
   end() { this.m.count = this.n; this.m.instanceMatrix.needsUpdate = true; for (const a of [this.A, this.S, this.P, this.K, this.X]) a.needsUpdate = true; }
 }
 const C = (h) => new T.Color(h), SH = ['#cfc3a8', '#a89a80', '#6d3a30', '#3f5562', '#8a7448', '#5a6450', '#d9d2c2', '#4d3a34'].map(C), PA = ['#3b3f45', '#5b4a37', '#2d3a47', '#7a6d57', '#46372c'].map(C), SK = ['#c98f6c', '#b07850', '#8a5a3c', '#5e3b28', '#d3a17e'].map(C);
-export function lookOf(seed, fac, captain, color) { const R = mulberry(seed * 977 + 13), pick = (a) => a[(R() * a.length) | 0], o = { sd: R(), s: pick(SH), p: pick(PA), k: pick(SK), hat: captain ? 3 : R() < 0.42 ? 1 : R() < 0.3 ? 2 : 0, beard: R() < 0.5 ? 1 : 0 }; if (captain) o.s = C(color || '#26303c').lerp(C('#15181d'), 0.62); if (fac === 2) { o.s = captain ? C('#1c2c4c') : R() < 0.6 ? C('#d8d6cd') : C('#23365a'); o.p = C('#d5d0c2'); } if (fac === 4) { o.k = C('#7fa79a'); o.s = C('#3a5650'); o.p = C('#2c423e'); } return o; }
+export function lookOf(seed, fac, captain, color, av) { const R = mulberry(seed * 977 + 13), pick = (a) => a[(R() * a.length) | 0], o = { sd: R(), s: pick(SH), p: pick(PA), k: pick(SK), hat: captain ? 3 : R() < 0.42 ? 1 : R() < 0.3 ? 2 : 0, beard: R() < 0.5 ? 1 : 0 }; if (captain) o.s = C(color || '#26303c').lerp(C('#15181d'), 0.62); if (captain && FACES[av]) { const [k, s, h, b] = FACES[av]; o.k = C(k); o.s = C(s); o.hat = h; o.beard = b; } if (fac === 2) { o.s = captain ? C('#1c2c4c') : R() < 0.6 ? C('#d8d6cd') : C('#23365a'); o.p = C('#d5d0c2'); } if (fac === 4) { o.k = C('#7fa79a'); o.s = C('#3a5650'); o.p = C('#2c423e'); } return o; }

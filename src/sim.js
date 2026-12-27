@@ -1,6 +1,6 @@
 // The authoritative world. Runs in the host's browser (and in the node tests). No DOM, no Three.
 import { World, CAPITALS, WORLD_R, EDGE, clamp, damp, lerp, wrap, TAU, dist, weather, smooth, biomeAt, mulberry } from './core.js';
-import { FAC, CLASSES, TOWER, MODULES, slotCount, fits, slotPos, defaultFit, starterFit, shipStats, stepShip, hullBeam, goodsPrice, PRICES, SHIP_NAMES, YARD, PERKS, TUNES, TUNE_MAX, tuneCost, levelOf, levelAt } from './data.js';
+import { FAC, CLASSES, TOWER, MODULES, slotCount, fits, slotPos, defaultFit, starterFit, shipStats, stepShip, hullBeam, goodsPrice, PRICES, SHIP_NAMES, YARD, PERKS, TUNES, TUNE_MAX, tuneCost, levelOf, levelAt, COLORS, STARTERS, SKIN_LVL, lookFrom } from './data.js';
 
 export const STEP = 1 / 30;
 export const VB = 60;
@@ -35,13 +35,14 @@ export class Sim {
   get mael() { return this.g.step === 6 || this.g.step === 7 ? 1 : 0; }
 
   // ---------------------------------------------------------------- players
-  addPlayer(pid, name, color) {
+  addPlayer(pid, name, color, look) {
     let r = this.g.players[pid];
     const fresh = !r;
     if (!r) r = this.g.players[pid] = { rep: [0, 0, 0, 0, 0], quests: [], maps: [], port: 0, s: null };
     r.fame ??= 0; r.perks ??= {}; r.tune ??= {}; r.lm ??= []; r.sunk ??= 0; r.skin ??= 0;
-    r.name = String(name || 'Captain').slice(0, 18); r.color = color | 0; { const used = new Set([...this.players.values()].map((q) => q.r.color)); for (let i = 0; i < 9 && used.has(r.color); i++) r.color = (r.color + 1) % 9; } // everyone aboard this sea has a colour of their own
-    if (!r.s) r.s = this.starter(this.g.step >= 3);
+    r.name = String(name || 'Captain').slice(0, 18); r.color = color | 0; { const used = new Set([...this.players.values()].map((q) => q.r.color)); const N = COLORS.length; r.color = ((r.color % N) + N) % N; for (let i = 0; i < N && used.has(r.color); i++) r.color = (r.color + 1) % N; } // everyone aboard this sea has a colour of their own
+    if (look) { const L = lookFrom(look); r.flag = L.flag; r.av = L.av; r.build = L.build; if (levelOf(r.fame) >= SKIN_LVL[L.skin]) r.skin = L.skin; }
+    if (!r.s) r.s = this.starter(this.g.step >= 3, r.build);
     const p = { pid, r, inp: { turn: 0, sail: 0, ax: 0, az: 0, fire: 0, mort: 0, rep: 0, run: 0 }, ammo: 0, act: null, ship: null, aboard: null, foe: 0, starve: 0 };
     this.players.set(pid, p);
     const mate = fresh ? [...this.players.values()].find((q) => q !== p && q.ship && !q.ship.dead)?.ship : null;
@@ -52,7 +53,7 @@ export class Sim {
     if (fresh) this.emit({ k: 'dlg', to: pid, id: this.g.step === 0 ? 'intro' : 'late' });
     return p;
   }
-  starter(rich) { return { cls: 0, fit: starterFit(), broken: [], hull: rich ? 140 : 110, rig: 1, crew: 6, inv: { food: 32, water: 30, wood: 14, shot: 60, gold: rich ? 200 : 60, goods: 0 }, spare: {} }; }
+  starter(rich, b = 0) { return { cls: 0, fit: starterFit(b), broken: [], hull: rich ? 140 : 110, rig: 1, crew: 6, inv: { food: 32, water: 30, wood: 14, shot: 60, gold: rich ? 200 : 60, goods: 0, ...STARTERS[b]?.inv }, spare: {} }; }
   clear(q) { // open water with nobody in it, as near as possible
     for (let r = 0; r < 260; r += 13) for (let i = 0; i < (r ? 12 : 1); i++) { const a = q.rot + Math.PI / 2 + i * 0.5236, x = q.x + Math.sin(a) * r, z = q.z + Math.cos(a) * r; if (this.world.shore(x, z).d > 12 && ![...this.ships.values()].some((s) => !s.dead && Math.hypot(s.x - x, s.z - z) < 25)) return { ...q, x, z }; }
     return q;
@@ -63,7 +64,7 @@ export class Sim {
     return { x: d.x + s * 26 + c * j, z: d.z + c * 26 - s * j, rot: d.a };
   }
   launch(p, pos) {
-    const s = p.r.s, e = this.makeShip({ cls: s.cls, fac: 0, name: p.r.name, color: p.r.color, fit: s.fit, broken: s.broken, up: this.upOf(p), skin: p.r.skin, x: pos.x, z: pos.z, rot: pos.rot || 0 });
+    const s = p.r.s, e = this.makeShip({ cls: s.cls, fac: 0, name: p.r.name, color: p.r.color, fit: s.fit, broken: s.broken, up: this.upOf(p), skin: p.r.skin, flag: p.r.flag, av: p.r.av, x: pos.x, z: pos.z, rot: pos.rot || 0 });
     e.pid = p.pid; e.inv = s.inv; e.spare = s.spare; e.hull = clamp(s.hull, 20, e.max); e.rig = s.rig ?? 1; e.crew = s.crew; e.helm = e.gunner = p.pid; e.aboard = [p.pid]; e.safe = 6;
     p.ship = e; p.aboard = null; p.inp.sail = 0;
     return e;
@@ -166,8 +167,8 @@ export class Sim {
   }
   points(p) { return levelOf(p.r.fame) - 1 - Object.values(p.r.perks).reduce((a, b) => a + b, 0); }
   reup(p) { const s = p.own || (p.aboard ? null : p.ship); if (!s) return; const k = s.hull / s.max; s.up = this.upOf(p); s.st = this.stats(s); s.max = Math.round(CLASSES[s.cls].hp * s.st.hp); s.hull = Math.min(s.max, s.max * k); this.meta(s); }
-  board9() { // everyone who ever sailed here, best first
-    const L = Object.entries(this.g.players).map(([pid, r]) => ({ pid, n: r.name, c: r.color, f: Math.round(r.fame || 0), k: r.sunk || 0, on: this.players.has(pid) ? 1 : 0 })).sort((a, b) => b.f - a.f || b.on - a.on); return L.slice(0, 9);
+  board9() { // everyone who ever sailed here, best first, and whoever is here now
+    const L = Object.entries(this.g.players).map(([pid, r]) => ({ pid, n: r.name, c: r.color, fl: r.flag || '', av: r.av, f: Math.round(r.fame || 0), k: r.sunk || 0, on: this.players.has(pid) ? 1 : 0 })).sort((a, b) => b.f - a.f || b.on - a.on); return L.filter((b, i) => i < 9 || b.on);
   }
 
   // ---------------------------------------------------------------- something is always going on
@@ -222,7 +223,7 @@ export class Sim {
   // ---------------------------------------------------------------- entities
   makeShip(o) {
     const c = CLASSES[o.cls], fit = o.fit || (o.cls === TOWER ? [] : defaultFit(o.cls, rnd, o.style || 0));
-    const s = { id: this.id(), up: o.up || null, skin: o.skin || 0, stam: 1, fast: 1, cls: o.cls, fac: o.fac, name: o.name || pick(SHIP_NAMES), color: o.color ?? -1, x: o.x, z: o.z, rot: o.rot ?? rnd() * TAU, vx: 0, vz: 0, w: 0, turn: 0, sail: 0,
+    const s = { id: this.id(), up: o.up || null, skin: o.skin || 0, flag: o.flag || '', av: o.av, stam: 1, fast: 1, cls: o.cls, fac: o.fac, name: o.name || pick(SHIP_NAMES), color: o.color ?? -1, x: o.x, z: o.z, rot: o.rot ?? rnd() * TAU, vx: 0, vz: 0, w: 0, turn: 0, sail: 0,
       max: Math.round(c.hp * (o.hpk || 1)), rig: 1, crew: Math.round(c.crew * 0.75), fit, broken: o.broken || [], rl: [0, 0, 0, 0], ml: 0, ax: 0, az: 0, dead: 0, boss: o.boss || '', slow: 1, tier: o.tier || 0, bump: 0 };
     s.px = s.x; s.pz = s.z; s.prot = s.rot; s.st = this.stats(s); if (o.up) s.max = Math.round(c.hp * s.st.hp); s.hull = s.max;
     this.ships.set(s.id, s); this.meta(s); return s;
@@ -231,7 +232,7 @@ export class Sim {
     if (s.cls === TOWER) return { speed: 0, turn: 0, pull: 0, guns: [[], [], [], []], reload: [4, 0, 0, 0], armor: [[0, 0, 0], [0, 0, 0]], mortars: [], cap: 0, crew: 8, work: 0, ram: 0, dmg: 1, range: 1 };
     const st = shipStats(s.cls, s.fit, s.broken, s.up); if (s.boss) st.speed *= 1.05; return st;
   }
-  metaOf(s) { return { id: s.id, cls: s.cls, fac: s.fac, name: s.name, color: s.color, fit: s.fit, broken: s.broken, pid: s.pid || '', owner: s.owner || '', boss: s.boss, max: s.max, helm: s.helm || '', gunner: s.gunner || '', aboard: s.aboard || null, up: s.up, skin: s.skin, mate: s.mate || 0, evt: s.evt ? 1 : 0, war: s.war !== undefined || s.raid ? 1 : 0 }; }
+  metaOf(s) { return { id: s.id, cls: s.cls, fac: s.fac, name: s.name, color: s.color, fit: s.fit, broken: s.broken, pid: s.pid || '', owner: s.owner || '', boss: s.boss, max: s.max, helm: s.helm || '', gunner: s.gunner || '', aboard: s.aboard || null, up: s.up, skin: s.skin, fl: s.flag || undefined, av: s.av, mate: s.mate || 0, evt: s.evt ? 1 : 0, war: s.war !== undefined || s.raid ? 1 : 0 }; }
   meta(s) { this.emit({ k: 's+', m: this.metaOf(s) }); }
   dropShip(s) { this.ships.delete(s.id); this.emit({ k: 's-', id: s.id }); }
   refit(s) { s.st = this.stats(s); if (s.inv) this.capInv(s); s.crew = Math.min(s.crew, s.st.crew); this.meta(s); }
@@ -797,7 +798,7 @@ export class Sim {
     const p = this.players.get(pid), s = p?.ship; if (!s || !Array.isArray(m)) return; const [c, a, b, d] = m;
     if (c === 'chat') { const t = String(a || '').slice(0, 140).trim(); if (t) this.emit({ k: 'chat', n: p.r.name, c: p.r.color, t }); return; }
     if (c === 'ping') { if (isFinite(a) && isFinite(b)) this.emit({ k: 'ping', n: p.r.name, c: p.r.color, x: +a, z: +b }); return; }
-    if (s.dead) return;
+    if (s.dead) return; const has = (T, k) => typeof k === 'string' && Object.hasOwn(T, k); // names come from strangers: only what is really on the list
     if (c === 'ammo') { p.ammo = clamp(a | 0, 0, 2); return; }
     if (c === 'act') return this.act(p);
     if (c === 'seat') return this.seat(p, a === 'helm' ? 'helm' : 'gunner');
@@ -806,8 +807,8 @@ export class Sim {
     if (c === 'duel') return this.ask(p, this.players.get(a), 'duel');
     if (c === 'yes' || c === 'no') return this.answer(p, a, c === 'yes');
     if (c === 'leave') { if (p.aboard) this.leaveCrew(p); return; }
-    if (c === 'perk') { if (PERKS[a] && this.points(p) > 0 && (p.r.perks[a] || 0) < PERKS[a]) { p.r.perks[a] = (p.r.perks[a] || 0) + 1; this.reup(p); this.emit({ k: 'clank', to: pid }); } return; }
-    if (c === 'skin') { const n = a | 0; if (n >= 0 && n < 7 && levelOf(p.r.fame) >= 1 + n * 2) { p.r.skin = n; const q = p.own || (p.aboard ? null : s); if (q) { q.skin = n; this.meta(q); } } return; }
+    if (c === 'perk') { if (has(PERKS, a) && this.points(p) > 0 && (p.r.perks[a] || 0) < PERKS[a]) { p.r.perks[a] = (p.r.perks[a] || 0) + 1; this.reup(p); this.emit({ k: 'clank', to: pid }); } return; }
+    if (c === 'skin') { const n = a | 0; if (n >= 0 && n < SKIN_LVL.length && levelOf(p.r.fame) >= SKIN_LVL[n]) { p.r.skin = n; const q = p.own || (p.aboard ? null : s); if (q) { q.skin = n; this.meta(q); } } return; }
     if (c === 'fit') return this.cmdFit(p, a | 0, b);
     if (c === 'end') { if (this.g.step === 7) { this.g.end = a === 'keep' ? 'keep' : 'break'; this.advance(8); this.emit({ k: 'dlg', to: null, id: 'end_' + this.g.end }); if (this.g.end === 'break') for (const o of [...this.ships.values()]) if (o.fac === 4) this.dropShip(o); this.g.own.forEach((f, i) => { if (f === 4 && this.g.end === 'break') this.g.own[i] = 0; }); this.story(); } return; }
     if (p.aboard || p.mv || s.held) return; // only the captain trades
@@ -819,13 +820,13 @@ export class Sim {
     const pay = (g, w = 0) => { if (I.gold < g) { this.toast(pid, 'poor', {}, 'bad'); return false; } if (I.wood < w) { this.toast(pid, 'nowood', {}, 'bad'); return false; } I.gold -= g; I.wood -= w; this.emit({ k: 'coin', to: pid }); return true; };
     if (c === 'war') return this.startWar(p, cap);
     if (c === 'dock') { if (this.g.step === 2 && cap === 0) this.advance(3); else if (this.g.step === 4 && cap === 0) this.advance(5); this.offers(p, cap); return; }
-    if (c === 'buy' && PRICES[a]) { const n = clamp(Math.min(b | 0, Math.floor(s.st.cap - I[a])), 0, 500), k = PRICES[a]; const m2 = Math.min(n, Math.floor(I.gold / k)); if (m2 > 0 && pay(m2 * k)) I[a] += m2; return; }
+    if (c === 'buy' && has(PRICES, a)) { const n = clamp(Math.min(b | 0, Math.floor(s.st.cap - I[a])), 0, 500), k = PRICES[a]; const m2 = Math.min(n, Math.floor(I.gold / k)); if (m2 > 0 && pay(m2 * k)) I[a] += m2; return; }
     if (c === 'goods') { const pr = goodsPrice(cap, this.t); if (a === 'buy') { const n = Math.min(b | 0, Math.floor(I.gold / pr), Math.floor(s.st.cap - I.goods)); if (n > 0 && pay(n * pr)) I.goods += n; } else { const n = Math.min(b | 0, I.goods); if (n > 0) { I.goods -= n; I.gold += Math.round(n * pr * 0.94); this.emit({ k: 'coin', to: pid }); } } return; }
     if (c === 'recruit') { const n = Math.min(clamp(a | 0, 1, 40), s.st.crew - s.crew, Math.floor(I.gold / 12)); if (n > 0 && pay(n * 12)) s.crew += n; return; }
     if (c === 'mend') { const br = s.broken.filter(Boolean).length, cost = Math.ceil((s.max - s.hull) * 0.25 + (1 - s.rig) * 30 + br * 10); if (cost && pay(Math.min(cost, Math.max(I.gold, 0)))) { s.hull = s.max; s.rig = 1; s.broken = []; this.refit(s); } return; }
-    if (c === 'mod' && MODULES[a]) { if (pay(MODULES[a].gold, MODULES[a].wood)) s.spare[a] = (s.spare[a] || 0) + 1; return; }
-    if (c === 'sell' && MODULES[a] && s.spare[a] > 0) { s.spare[a]--; I.gold += Math.round(MODULES[a].gold * 0.5); this.emit({ k: 'coin', to: pid }); return; }
-    if (c === 'tune' && TUNES[a]) { const l = p.r.tune[a] || 0; if (l >= TUNE_MAX) return; const [g, w] = tuneCost(a, l); if (pay(g, w)) { p.r.tune[a] = l + 1; this.reup(p); this.emit({ k: 'clank', to: pid }); } return; }
+    if (c === 'mod' && has(MODULES, a)) { if (pay(MODULES[a].gold, MODULES[a].wood)) s.spare[a] = (s.spare[a] || 0) + 1; return; }
+    if (c === 'sell' && has(MODULES, a) && s.spare[a] > 0) { s.spare[a]--; I.gold += Math.round(MODULES[a].gold * 0.5); this.emit({ k: 'coin', to: pid }); return; }
+    if (c === 'tune' && has(TUNES, a)) { const l = p.r.tune[a] || 0; if (l >= TUNE_MAX) return; const [g, w] = tuneCost(a, l); if (pay(g, w)) { p.r.tune[a] = l + 1; this.reup(p); this.emit({ k: 'clank', to: pid }); } return; }
     if (c === 'ship') { const n = a | 0; if (!YARD.includes(n) || n === s.cls) return; const cost = Math.max(0, CLASSES[n].price - Math.round(CLASSES[s.cls].price * 0.6)); if (!pay(cost)) return; s.fit.forEach((m2) => { if (m2) s.spare[m2] = (s.spare[m2] || 0) + 1; }); s.cls = n; s.fit = new Array(slotCount(n)).fill(0); s.broken = []; s.rig = 1; this.autoFit(s); this.refit(s); s.max = Math.round(CLASSES[n].hp * s.st.hp); s.hull = s.max; this.meta(s); return; }
     if (c === 'fort') { if (this.g.own[cap] === 0 && cap && this.g.fort[cap] < 3 && pay(220 * (1 + this.g.fort[cap]), 20)) { this.g.fort[cap]++; this.clearFort(cap); this.wakeFort(cap); this.story(); } return; }
     if (c === 'quest') { const q = p.offers?.[a | 0]; if (q && !q.taken && p.r.quests.length < 3) { q.taken = 1; this.takeQuest(p, q); } return; }
@@ -834,7 +835,7 @@ export class Sim {
   autoFit(s) { const n = slotCount(s.cls); for (const m of ['cannon', 'heavy', 'mast', 'hold', 'quarters', 'mortar', 'workshop', 'chaser', 'ram', 'armor']) for (let i = 0; i < n && s.spare[m] > 0; i++) { if (s.fit[i] || !fits(s.cls, i, m)) continue; if (m === 'cannon' || m === 'heavy' || m === 'armor') { const o = i % 3 === 0 ? i + 2 : i - 2; if (i % 3 === 2) continue; s.fit[i] = m; s.spare[m]--; if (s.spare[m] > 0 && !s.fit[o]) { s.fit[o] = m; s.spare[m]--; } } else { s.fit[i] = m; s.spare[m]--; } } }
   cmdFit(p, i, mod) {
     const s = p.ship; if (i < 0 || i >= slotCount(s.cls)) return; if (this.portAt(s) < 0 && !this.calm(p)) { this.toast(p.pid, 'nofit', {}, 'bad'); return; }
-    if (mod && (!MODULES[mod] || !fits(s.cls, i, mod) || !(s.spare[mod] > 0))) return;
+    if (mod && (typeof mod !== 'string' || !Object.hasOwn(MODULES, mod) || !fits(s.cls, i, mod) || !(s.spare[mod] > 0))) return;
     if (s.fit[i] && !s.broken[i]) s.spare[s.fit[i]] = (s.spare[s.fit[i]] || 0) + 1; else if (s.fit[i] && s.broken[i]) { if (s.inv.wood < 3) { this.toast(p.pid, 'nowood', {}, 'bad'); return; } s.inv.wood -= 3; s.spare[s.fit[i]] = (s.spare[s.fit[i]] || 0) + 1; }
     s.fit[i] = mod || 0; s.broken[i] = 0; if (mod) s.spare[mod]--; this.refit(s); for (const q of s.aboard) this.emit({ k: 'clank', to: q });
   }

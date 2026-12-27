@@ -42,6 +42,7 @@ export const EVT = { // what is it, what do I do
 export const PERKN = { guns: ['Gun drill', 'Reload 9% faster'], eye: ['Keen eye', 'Guns reach 8% further'], helm: ['Steady hand', 'Turn 8% faster'], wind: ['Second wind', 'Bursts of speed last 25% longer'], hands: ['Good bosun', 'Repairs 35% faster, 10% more hold'], purse: ['Silver tongue', '20% more gold from everything'] };
 export const TUNEN = { hull: ['Oak planking', '14% more hull'], iron: ['Heavier shot', '10% more damage'], sails: ['Fine canvas', '4.5% more speed'], rudder: ['Deep rudder', '8% faster turning'] };
 export const SKINN = ['Old oak', 'Black tide', 'Deep blue', 'Red lady', 'Green isle', 'White lady', 'Midnight gold'];
+export const STARTN = [['Rover', 'Four guns and a hold. Good at everything.'], ['Fighter', 'Six guns and spare shot, but no hold and little gold.'], ['Runner', 'Two masts and a chase gun. Hard to catch, light in a fight.'], ['Trader', 'Two holds and goods to sell. Rich early, easy prey.']];
 export const LMN = { lighthouse: 'the lighthouse', wreck: 'the wreck', temple: 'the drowned temple', arch: 'the stone arch', fort: 'the broken fort' };
 export const TOAST = {
   toofar: (a) => `Get closer to ${a.n} first`, crewfirst: (a) => `${a.n} has friends aboard. They go back first.`, askedjoin: (a) => `Asked ${a.n} for permission to come aboard`, askedbring: (a) => `Invited ${a.n} aboard`, askedduel: (a) => `Challenged ${a.n}`, refusedyou: (a) => `${a.n} said no`, noanswer: (a) => `No answer from ${a.n}`,

@@ -1,0 +1,9 @@
+{
+  "name": "libretide-server",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "engines": { "node": ">=24" },
+  "scripts": { "start": "node index.js" },
+  "dependencies": { "ws": "8.23.4" }
+}

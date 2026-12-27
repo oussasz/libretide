@@ -6,3 +6,5 @@ package.json
 *.md
 .*
 !.vercelignore
+server
+tools

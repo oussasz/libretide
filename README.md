@@ -1,8 +1,20 @@
-# Black Tide
+# Libretide
 
-A multiplayer pirate game in the browser. Up to nine players share one open sea: build a ship, take ports, survive storms and sea monsters, race and duel each other, and follow the story.
+A free pirate sea in your browser. Make your own server under your own flag, let up to twenty captains in, and take the borders of the sea together, or from each other.
 
-Play it: https://black-tide-eight.vercel.app
+**Play: https://libretide.online**
+
+![The Libretide emblem: a ship sailing out of a broken chain](assets/i/logo.webp)
+
+The name joins *libre*, free, and *tide*. Pirates sailed to be free of kings and owners. This game belongs to whoever plays it: the code is open, anyone may run a server, and anyone may help build it.
+
+## What you can do
+
+- **Open a server.** Give it a name, a real country's flag and room for up to 20 captains. Keep it public or share it with a code.
+- **Sail a real ship.** Wind, waves, storms, broadsides, boarding. Fit her out slot by slot, paint her, fly your country's colours.
+- **Fight for the map.** 23 ports, three powers, wars, races, treasure ships, monsters.
+- **Keep what you win.** Play as a guest, or make an account with a name and a password. No email is asked for.
+- **Play without a server.** "Play on this computer" runs the whole world in your own browser, and friends can join it directly.
 
 ## Controls
 
@@ -12,65 +24,61 @@ Play it: https://black-tide-eight.vercel.app
 | A / D | steer |
 | Mouse | aim, left button fires, right button fires the mortar; push it to the side of the screen to look around |
 | Shift or Space | burst of speed |
-| V | next camera: follow, third person, captain's eyes, far, chart. Wheel zooms, Q looks behind |
+| V | next camera. Wheel zooms, Q looks behind |
 | E | act: dock, search a ruin, board, ask a friend to let you aboard |
 | B / G | invite a friend aboard / challenge them to a duel |
 | Y / N | answer a request |
-| M | the paper chart (or click the mini map) |
+| M | the paper chart |
 | C | ship and captain: upgrades, skills, paint |
 
-Nobody comes aboard without the captain's yes. The visiting ship sails alongside first, then its captain walks across.
+## Run it on your machine
 
-## Run it
-
-There is no build step and nothing to install. You need Python 3 (or any static file server) and a desktop browser with WebGL 2.
+You need [Node 24](https://nodejs.org) or later and a desktop browser. There is no build step.
 
 ```bash
+npm install --prefix server
 npm start
 ```
 
-Then open http://localhost:5180.
-
-Run the simulation tests (Node 22 or later):
+Open http://localhost:8787. That one command serves the page and runs the game server.
 
 ```bash
 npm test
 ```
 
-## Try multiplayer alone
+To try two captains at once, open two tabs: `http://localhost:8787/?pid=a&name=Ana` and `http://localhost:8787/?pid=b&name=Ben`. Each `pid` is a separate person.
 
-Open two tabs with different player ids. Start a world in the first one, then use its code in the second.
+## Run your own copy for the world
 
-- `http://localhost:5180/?pid=a&name=Ana`
-- `http://localhost:5180/?w=CODE&pid=b&name=Ben`
+See [server/README.md](server/README.md). It is one small container: sixty captains used about 15% of one core and 100 MB of memory in our test.
 
-## How it works
+## How it is built
 
-One player's browser hosts the world and runs the simulation. The others send their input and receive snapshots over WebRTC (PeerJS). There is no game server. Worlds are saved in `localStorage`, and guests keep a backup, so someone else can carry on if the host leaves.
+The game runs the same rules in two places. On a server, `server/` keeps the world and every browser only sends what its captain wants to do. In "Play on this computer", the browser of whoever opened the world does the same job.
 
-| File | What is in it |
+| Path | What is in it |
 |---|---|
 | `src/core.js` | Maths, map, islands, weather, waves |
-| `src/data.js` | Ships, modules, prices: start here to change the balance |
-| `src/sim.js` | All game rules: sailing, guns, AI, wars, trade, story |
-| `src/net.js` | Host and guest sessions, saves |
-| `src/main.js` | Start-up, input, title screen, game loop |
-| `src/ui.js`, `src/chart.js`, `src/minimap.js`, `style.css` | HUD, port, workshop, paper chart, mini map |
-| `src/text.js` | Every line of dialogue and message (English) |
-| `src/audio.js` | Music, effects, voices |
-| `src/gfx/` | Three.js rendering: sea, ships, crew, islands, effects |
+| `src/data.js` | Ships, parts, prices, portraits: start here to change the balance |
+| `src/sim.js` | All the rules of the sea: sailing, guns, AI, wars, trade, story |
+| `src/wire.js` | What travels between server and browser |
+| `src/net.js` | Local, direct and server sessions |
+| `src/main.js` | Start-up, input, game loop |
+| `src/home.js`, `src/harbour.js` | First screen; accounts and the server list |
+| `src/ui.js`, `src/chart.js`, `src/minimap.js`, `style.css` | HUD, port, workshop, chart, mini map |
+| `src/text.js`, `src/news.js` | Every line of dialogue and message; the news on the first screen |
+| `src/gfx/` | Three.js: sea, ships, crew, islands, effects |
+| `server/` | Accounts, server list, rooms, saves |
 | `lab.html` | A scene for looking at graphics without playing |
-| `test/` | Tests for the simulation |
+| `tools/bots.mjs` | Fills servers with captains, to measure load |
+| `test/` | Tests, including the ones that guard the project's rules |
 
-`sim.js` must stay free of browser and rendering code, because the tests run it in Node.
+## Help build it
 
-## Working together
+You do not need to ask first for small things. Read [CONTRIBUTING.md](CONTRIBUTING.md), then open a pull request. Working with Claude, Copilot, Cursor or another agent is welcome: they read [AGENTS.md](AGENTS.md), and so should you.
 
-Make a branch for each change, run `npm test`, then open a pull request. The repository is linked to Vercel: whatever lands on `main` goes live at the address above, and every other branch gets its own preview link.
+No code? Sail and tell us what felt wrong, draw a chart, write a story line, or tell a friend.
 
-## Direction
+## Licence
 
-- Realistic look: ships, crew, sea and weather. Not cartoonish.
-- All text and voices are in English.
-
-Voices, music, sound effects and textures were made with ElevenLabs. Three.js and PeerJS are in `vendor/` with their licences.
+The code is [AGPL-3.0-or-later](LICENSE): use it, change it, run it, and share your changes with the people who play on your copy. Pictures, sounds, voices, the name and the emblem have their own short terms in [ASSETS.md](ASSETS.md).

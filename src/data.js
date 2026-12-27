@@ -60,7 +60,23 @@ export function defaultFit(cls, rnd = Math.random, style = 0) {
   if (rnd() < 0.5) f[c.rows * 3] = 'chaser';
   return f;
 }
-export function starterFit() { return ['cannon', 'mast', 'cannon', 0, 0, 0, 'cannon', 'hold', 'cannon', 0, 0]; }
+// The four ways to fit out a first ship. All of them are the same sloop, with the same worth spent differently.
+export const STARTERS = [
+  { id: 'rover', fit: ['cannon', 'mast', 'cannon', 0, 0, 0, 'cannon', 'hold', 'cannon', 0, 0] },
+  { id: 'fighter', fit: ['cannon', 'mast', 'cannon', 'cannon', 0, 'cannon', 'cannon', 0, 'cannon', 0, 0], inv: { gold: 20, shot: 80 } },
+  { id: 'runner', fit: ['cannon', 'mast', 'cannon', 0, 'mast', 0, 0, 0, 0, 0, 'chaser'], inv: { gold: 70 } },
+  { id: 'trader', fit: ['cannon', 'mast', 'cannon', 0, 'hold', 0, 0, 'hold', 0, 0, 0], inv: { gold: 90, goods: 10, food: 45, water: 45 } },
+];
+export const starterFit = (i = 0) => (STARTERS[i] || STARTERS[0]).fit.slice();
+export const SKIN_LVL = [1, 1, 1, 1, 1, 5, 9]; // the level each paint asks for
+// Portraits, and how that captain looks at the wheel: skin, coat, hat (0 none, 1 bandana, 2 straw, 3 tricorne), beard. Pictures: assets/a/N.webp
+export const FACES = [
+  ['#b07850', '#4a1f1c', 1, 1], ['#b98058', '#2b3566', 1, 0], ['#d3a17e', '#23262b', 3, 1], ['#d9a988', '#5a3a22', 3, 0], ['#5e3b28', '#6b2a22', 1, 1], ['#54331f', '#22365e', 3, 0], ['#d0a07a', '#1d1f2a', 0, 0], ['#c7946c', '#3a4148', 0, 0],
+  ['#dcae90', '#5b5348', 0, 1], ['#8a5a3c', '#cfc8b6', 1, 1], ['#c08a62', '#1f2f55', 1, 1], ['#c98f6c', '#17171a', 3, 0], ['#cf9c78', '#3b3a36', 0, 1], ['#dbab8c', '#8a7448', 2, 0], ['#d3a68a', '#2f4a30', 0, 0], ['#8f5f40', '#4a3a2c', 0, 0],
+];
+export const N_FACE = 32;
+// what a client says about its looks, made safe
+export const lookFrom = (o = {}) => { const n = (v, m) => (Number.isInteger(v) && v >= 0 && v < m ? v : 0); return { flag: typeof o.flag === 'string' && /^[a-z]{2}$/.test(o.flag) ? o.flag : '', av: n(o.av, N_FACE), skin: n(o.skin, SKIN_LVL.length), build: n(o.build, STARTERS.length) }; };
 
 // What a captain learns (one point a level) and what a yard can do to a hull. Both last for good.
 export const PERKS = { guns: 3, eye: 3, helm: 3, wind: 3, hands: 3, purse: 3 };
@@ -163,4 +179,4 @@ export const PRICES = { food: 2, water: 1, wood: 4, shot: 2 };
 
 export const SHIP_NAMES = ['Viper', 'Saint Lucy', 'Corsair', 'Audacity', 'Gypsy Rose', 'El Bahri', 'Red Fox', 'Black Rose', 'San Rafael', 'Thunderer', 'Fortune', 'Jackal', 'Clear Night', 'Baraka', 'Blackbird', 'Old Devil', 'Sultana', 'Cormorant', 'Fair Dawn', 'Falcon'];
 
-export const COLORS = ['#e0a63c', '#4fa3b8', '#c4503f', '#7fa650', '#b58ad0', '#e08d5a', '#e6e0d2', '#5f7fd0', '#d06f9a']; // captains' colours: flags, names, charts
+export const COLORS = ['#e0a63c', '#4fa3b8', '#c4503f', '#7fa650', '#b58ad0', '#e08d5a', '#e6e0d2', '#5f7fd0', '#d06f9a', '#8fd0a8', '#a8552f', '#d8d35a', '#6fc7d9', '#8c6fe0', '#e3a0a0', '#4d8a6a', '#c98bbf', '#9aa7b5', '#f0c890', '#b04a78']; // captains' colours: flags, names, charts
