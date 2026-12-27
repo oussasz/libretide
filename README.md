@@ -20,7 +20,7 @@ The name joins *libre*, free, and *tide*. Pirates sailed to be free of kings and
 
 | Key | What it does |
 |---|---|
-| W / S | more or less sail (hold to repeat), X stops or sets full sail |
+| W / S | hold W to sail and let go to slow down, S stops, X keeps her sailing by herself |
 | A / D | steer |
 | Mouse | aim, left button fires, right button fires the mortar or the rockets; push it to the side of the screen to look around |
 | Shift or Space | burst of speed |

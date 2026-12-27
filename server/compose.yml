@@ -1,0 +1,26 @@
+# From the top of the repository: docker compose -f server/compose.yml up -d --build
+name: libretide
+services:
+  libretide:
+    build: { context: .., dockerfile: server/Dockerfile }
+    image: libretide
+    container_name: libretide
+    restart: unless-stopped
+    environment:
+      TRUST_PROXY: '1' # a proxy on this machine tells us who is asking
+      ORIGINS: ${ORIGINS:-}
+      MAX_CAPTAINS: ${MAX_CAPTAINS:-200}
+    volumes: ['data:/data']
+    ports: ['127.0.0.1:${PORT:-8787}:8787']
+    # It shares its machine politely, and cannot touch it.
+    cpus: 1.5
+    mem_limit: 1g
+    pids_limit: 128
+    read_only: true
+    tmpfs: ['/tmp:size=16m']
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    stop_grace_period: 20s
+    logging: { driver: json-file, options: { max-size: 5m, max-file: '3' } }
+volumes:
+  data: { name: libretide-data }
