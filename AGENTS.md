@@ -48,5 +48,8 @@ Open an issue before you change: the licence, `AGENTS.md`, accounts and password
 | add a rule, enemy or event | `src/sim.js`, then a test in `test/` |
 | add a sentence | `src/text.js` |
 | tell players about it | the top of `src/news.js` |
-| change the look of something | `src/gfx/`, and check it in `lab.html` |
+| change the look of something | `src/gfx/`, and check it in `lab.html` (`?cls=7&h=34` a ship, `?crew` the people) |
+| add a ship, a part or a coat of paint | append it in `src/data.js` and `src/text.js`, build it in `src/gfx/odd.js`; its shop picture is taken from the model by `src/gfx/shots.js` |
+| change where people walk on deck | `src/gfx/deck.js`: everything solid on deck must be in its map |
+| change flags captains draw | `src/banner.js`: append only, saved flags hold positions |
 | change the first screen or server list | `src/home.js`, `src/harbour.js` |

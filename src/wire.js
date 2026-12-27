@@ -4,7 +4,7 @@ import { wrap, clamp } from './core.js';
 export const PROTO = 4; // raise it when an old page can no longer talk to a new server
 export const SEE = 980; // ships and beasts are sent from this far, where the haze still hides them
 export const NEAR = 480; // sounds, hits and splashes
-export const POS = new Set(['fire', 'hit', 'gnd', 'boom', 'crash', 'slam', 'bite', 'charge', 'white', 'board', 'shard', 'cross', 'crowned', 'ram', 'anchor', 'scrape']);
+export const POS = new Set(['fire', 'hit', 'gnd', 'boom', 'crash', 'slam', 'bite', 'charge', 'white', 'board', 'shard', 'cross', 'crowned', 'ram', 'anchor', 'scrape', 'flame']);
 
 // everything a captain needs to see the world for the first time
 export const welcome = (sim, pid, x) => ({ k: 'welcome', seed: sim.g.seed, t: sim.t, story: sim.storyState(), ships: [...sim.ships.values()].map((s) => sim.metaOf(s)), mons: [...sim.mons.values()].map((o) => sim.monMeta(o)), items: [...sim.items.values()].map((i) => ({ id: i.id, t: i.t, x: i.x, z: i.z })), me: sim.priv(sim.players.get(pid)), ...x });

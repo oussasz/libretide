@@ -5,7 +5,7 @@ import { deckMap, walk, way, spot, free, wheelAt, SLIM } from '../src/gfx/deck.j
 import { CLASSES, TOWER, defaultFit, starterFit, hullBeam } from '../src/data.js';
 import { mulberry } from '../src/core.js';
 
-const QD = [0, 1.0, 1.45, 2.1, 0, 0.85, 2.5];
+const QD = [0, 1.0, 1.45, 2.1, 0, 0.85, 2.5, 1.2, 1.1, 2.6];
 test('nobody walks through anybody or anything', () => {
   for (const cls of CLASSES.keys()) {
     if (cls === TOWER) continue; const c = CLASSES[cls], R = mulberry(cls + 5), fit = cls ? defaultFit(cls) : starterFit(), M = deckMap(cls, fit, [], QD[cls]), n = Math.min(c.crew, 6 + c.g * 5, 23), W = Array.from({ length: n }, () => ({})), go = [], hist = []; let close = 0, bad = 0, all = 0, moved = 0;
@@ -18,5 +18,5 @@ test('nobody walks through anybody or anything', () => {
   }
 });
 test('from the helm the whole deck can be reached, by the ladder', () => {
-  for (const cls of [1, 2, 3, 5, 6]) { const M = deckMap(cls, defaultFit(cls), [], QD[cls]), a = spot(M, 0, wheelAt(cls) - 0.4), b = spot(M, 0, CLASSES[cls].len * 0.3), L = way(M, ...a, ...b); assert.ok(L.length && Math.hypot(L.at(-1)[0] - b[0], L.at(-1)[1] - b[1]) < 0.4, CLASSES[cls].id); }
+  for (const cls of [1, 2, 3, 5, 6, 7, 8, 9]) { const M = deckMap(cls, defaultFit(cls), [], QD[cls]), a = spot(M, 0, wheelAt(cls) - 0.4), b = spot(M, 0, CLASSES[cls].len * 0.3), L = way(M, ...a, ...b); assert.ok(L.length && Math.hypot(L.at(-1)[0] - b[0], L.at(-1)[1] - b[1]) < 0.4, CLASSES[cls].id); }
 });

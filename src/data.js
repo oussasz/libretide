@@ -14,8 +14,12 @@ export const CLASSES = [
   { id: 'tower', len: 9, beam: 9, hp: 260, speed: 0, turn: 0, rows: 0, crew: 6, cap: 0, load: 1, price: 0, g: 0, p: 0 },
   { id: 'corsair', len: 25, beam: 6.9, hp: 270, speed: 15, turn: 1.0, rows: 4, crew: 16, cap: 80, load: 30, price: 1200, g: 1, p: 1.5 },
   { id: 'manowar', len: 45, beam: 12.8, hp: 1050, speed: 10.2, turn: 0.52, rows: 8, crew: 56, cap: 280, load: 82, price: 9500, g: 3, p: 4.2 },
+  // the strange ones. lvl = the captain's level a yard asks for
+  { id: 'turtle', len: 30, beam: 9.6, hp: 640, speed: 9.8, turn: 0.72, rows: 5, crew: 26, cap: 140, load: 58, price: 5200, g: 2, p: 3.2, lvl: 8 },
+  { id: 'steamer', len: 34, beam: 8.4, hp: 520, speed: 11.8, turn: 0.66, rows: 5, crew: 26, cap: 160, load: 54, price: 7200, g: 2, p: 3.4, lvl: 12, steam: 1 },
+  { id: 'leviathan', len: 52, beam: 13.6, hp: 1350, speed: 9.8, turn: 0.48, rows: 8, crew: 60, cap: 300, load: 94, price: 16000, g: 3, p: 5, lvl: 18, bone: 1 },
 ];
-export const YARD = [1, 5, 2, 3, 6]; // what a shipyard sells, small to large
+export const YARD = [1, 5, 2, 3, 6, 7, 8, 9]; // what a shipyard sells, small to large
 export const TOWER = 4;
 
 // where: s = sides, m = middle, e = bow or stern, b = bow only
@@ -30,6 +34,9 @@ export const MODULES = {
   workshop: { w: 2, where: 'm', gold: 160, wood: 12 },
   chaser: { w: 1, where: 'e', gold: 80, wood: 4 },
   ram: { w: 3, where: 'b', gold: 110, wood: 14 },
+  dragon: { w: 3, where: 'b', gold: 650, wood: 14, lvl: 6 },
+  rockets: { w: 4, where: 'm', gold: 540, wood: 12, lvl: 9 },
+  engine: { w: 6, where: 'm', gold: 900, wood: 20, lvl: 11 },
 };
 export const slotCount = (cls) => CLASSES[cls].rows * 3 + 2;
 export function slotKind(cls, i) { const n = CLASSES[cls].rows * 3; return i === n ? 'b' : i === n + 1 ? 'e' : i % 3 === 1 ? 'm' : 's'; }
@@ -54,10 +61,10 @@ export function defaultFit(cls, rnd = Math.random, style = 0) {
     const m = style === 2 && r % 2 ? 'armor' : style === 1 && r % 2 ? 0 : c.g >= 2 && (r === ((c.rows / 2) | 0) || (cls === 6 && r % 3 === 1)) ? 'heavy' : 'cannon';
     f[r * 3] = m; f[r * 3 + 2] = m;
   }
-  const mid = ['mast', cls ? 'mast' : 'hold', c.g > 1 ? 'mast' : 'quarters', 'hold', 'quarters', 'hold', 'workshop', 'hold'];
+  const mid = cls === 7 || cls === 8 ? ['mast', 'mast', 'quarters', 'hold', 'workshop'] : ['mast', cls ? 'mast' : 'hold', c.g > 1 ? 'mast' : 'quarters', 'hold', 'quarters', 'hold', 'workshop', 'hold'];
   for (let r = 0; r < c.rows; r++) f[r * 3 + 1] = mid[r] || 0;
   if (style === 2 && c.g > 1) f[c.rows * 3 - 2] = 'mortar';
-  if (rnd() < 0.5) f[c.rows * 3] = 'chaser';
+  if (rnd() < 0.5) f[c.rows * 3] = 'chaser'; if (cls === 7) f[c.rows * 3] = 'dragon'; if (cls === 9) f[c.rows * 3] = 'ram';
   return f;
 }
 // The four ways to fit out a first ship. All of them are the same sloop, with the same worth spent differently.
@@ -68,7 +75,7 @@ export const STARTERS = [
   { id: 'trader', fit: ['cannon', 'mast', 'cannon', 0, 'hold', 0, 0, 'hold', 0, 0, 0], inv: { gold: 90, goods: 10, food: 45, water: 45 } },
 ];
 export const starterFit = (i = 0) => (STARTERS[i] || STARTERS[0]).fit.slice();
-export const SKIN_LVL = [1, 1, 1, 1, 1, 5, 9]; // the level each paint asks for
+export const SKIN_LVL = [1, 1, 1, 1, 1, 5, 9, 99, 12, 15, 19, 24]; // 7 belongs to the treasure ship and to nobody else
 // Portraits, and how that captain looks at the wheel: skin, coat, hat (0 none, 1 bandana, 2 straw, 3 tricorne), beard. Pictures: assets/a/N.webp
 export const FACES = [
   ['#b07850', '#4a1f1c', 1, 1], ['#b98058', '#2b3566', 1, 0], ['#d3a17e', '#23262b', 3, 1], ['#d9a988', '#5a3a22', 3, 0], ['#5e3b28', '#6b2a22', 1, 1], ['#54331f', '#22365e', 3, 0], ['#d0a07a', '#1d1f2a', 0, 0], ['#c7946c', '#3a4148', 0, 0],
@@ -94,7 +101,7 @@ export const rankOf = (l) => RANKS[Math.min(RANKS.length - 1, ((l - 1) / 3) | 0)
 // All ship numbers come from what is bolted where. broken = array of slot flags, up = perks and yard work.
 export function shipStats(cls, fit, broken = [], up = null) {
   const c = CLASSES[cls], U = (k) => up?.[k] || 0;
-  let W = 0, mx = 0, mz = 0, iz = 0, masts = 0, hold = 0, crew = 0, work = 0, ram = 0;
+  let W = 0, mx = 0, mz = 0, iz = 0, masts = 0, hold = 0, crew = 0, work = 0, ram = 0, steam = c.steam || 0, flame = 0;
   const guns = [[], [], [], []]; // port, starboard, bow, stern
   const armor = [[0, 0, 0], [0, 0, 0]], mortars = [];
   fit.forEach((m, i) => {
@@ -111,14 +118,17 @@ export function shipStats(cls, fit, broken = [], up = null) {
     else if (m === 'quarters') crew++;
     else if (m === 'workshop') work++;
     else if (m === 'ram') ram++;
+    else if (m === 'dragon') flame = 1;
+    else if (m === 'rockets') mortars.push({ i, x: p.x, z: p.z, rk: 1 });
+    else if (m === 'engine') steam = 1;
   });
   const load = W / c.load, list = W ? mx / Math.max(6, W) : 0, trim = W ? mz / Math.max(6, W) : 0;
-  const need = [1, 2, 3, 3, 0, 2, 3][cls];
+  const need = [1, 2, 3, 3, 0, 2, 3, 2, 2, 3][cls];
   const sail = masts >= need ? 1 + (masts - need) * 0.1 : 0.45 + 0.55 * (masts / Math.max(1, need));
   const reload = (g) => (g.length ? (1 - 0.09 * U('guns')) * (2.7 + (g.filter((q) => q.heavy).length / g.length) * 1.5) : 0);
   return {
-    W, load, list, trim, masts, guns, armor, mortars, work, ram,
-    speed: c.speed * sail * (1.06 - 0.3 * smooth(0.35, 1.25, load)) * (1 - 0.18 * Math.abs(list) - 0.15 * Math.abs(trim)) * (1 + 0.045 * U('sails')),
+    W, load, list, trim, masts, guns, armor, mortars, work, ram, steam, flame,
+    speed: c.speed * (steam ? Math.max(sail, 0.9) * 1.06 : sail) * (1.06 - 0.3 * smooth(0.35, 1.25, load)) * (1 - 0.18 * Math.abs(list) - 0.15 * Math.abs(trim)) * (1 + 0.045 * U('sails')),
     turn: c.turn * (1.12 - 0.42 * clamp(iz / Math.max(8, c.load * 0.55), 0, 1)) * (1 - 0.12 * Math.max(0, load - 0.8)) * (1 + 0.08 * U('rudder') + 0.08 * U('helm')),
     dmg: 1 + 0.1 * U('iron'), range: 1 + 0.08 * U('eye'), hp: 1 + 0.14 * U('hull'), wind: 1 + 0.25 * U('wind'), mend: 1 + 0.35 * U('hands'), purse: 1 + 0.2 * U('purse'),
     pull: list * 0.16, // the ship drifts towards her heavy side
@@ -133,8 +143,8 @@ const SAIL = [0, 0.42, 0.74, 1], PO = { x: 0, z: 0, p: 0 };
 export function stepShip(s, inp, st, env, world, dt) {
   const sn = Math.sin(s.rot), cs = Math.cos(s.rot);
   let f = s.vx * sn + s.vz * cs, l = s.vx * cs - s.vz * sn;
-  const wind = 0.86 + 0.24 * Math.cos(wrap(env.windA - s.rot)) * (0.6 + env.wind * 0.4);
-  let top = s.ch > 0.4 ? 0 : inp.sail < 0 ? -3.2 : st.speed * SAIL[inp.sail] * wind * (0.45 + 0.55 * s.rig) * (s.slow || 1) * (s.fast || 1);
+  const steam = st.steam, wind = (steam ? 1.02 : 0) || 0.86 + 0.24 * Math.cos(wrap(env.windA - s.rot)) * (0.6 + env.wind * 0.4);
+  let top = s.ch > 0.4 ? 0 : inp.sail < 0 ? -3.2 : st.speed * SAIL[inp.sail] * wind * (steam ? 0.75 + 0.25 * s.rig : 0.45 + 0.55 * s.rig) * (s.slow || 1) * (s.fast || 1);
   f += (top - f) * dt * (top > f ? 0.55 + ((s.fast || 1) - 1) * 1.2 : inp.sail < 0 ? 0.9 : inp.sail === 0 ? 0.55 : 0.6);
   l *= Math.exp(-1.9 * dt);
   s.ch = clamp((s.ch || 0) + (inp.ank ? dt / 2.4 : -dt / 3.6), 0, 1); // the anchor: 1 is on the bottom, 0 is home

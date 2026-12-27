@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Sim, newWorld, STEP, VB } from '../src/sim.js';
 import { World, CAPITALS } from '../src/core.js';
-import { shipStats, starterFit, slotCount, CLASSES } from '../src/data.js';
+import { shipStats, starterFit, slotCount, CLASSES, defaultFit } from '../src/data.js';
 
 const mk = (step = 0) => { const g = newWorld('t'); g.step = step; const s = new Sim(g); const p = s.addPlayer('a', 'Ana', 0); return { g, s, p }; };
 const run = (s, sec) => { for (let i = 0; i < sec / STEP; i++) s.step(); };
@@ -111,4 +111,16 @@ test('port: buy, refit, sail off in a brig', () => {
 test('a friend who joins starts beside the others, never on top of them', () => {
   const sim = new Sim(newWorld('x', 7)); const a = sim.addPlayer('a', 'A', 0), b = sim.addPlayer('b', 'B', 1), c = sim.addPlayer('c', 'C', 2);
   for (const [p, q] of [[a, b], [a, c], [b, c]]) { const d = Math.hypot(p.ship.x - q.ship.x, p.ship.z - q.ship.z); assert.ok(d >= 25 && d < 90, `distance ${d}`); }
+});
+
+test('strange ships: earned by level, a boiler ignores the wind, fire burns, rockets fly', () => {
+  const st = (c, f, rig = 1) => shipStats(c, f, [], {}), fit = defaultFit(2, () => 0.9), steam = fit.slice(); steam[10] = 'engine';
+  assert.equal(st(2, fit).steam, 0); assert.equal(st(2, steam).steam, 1); assert.equal(st(8, defaultFit(8)).steam, 1); assert.equal(st(7, defaultFit(7)).flame, 1); assert.equal(st(2, Object.assign(fit.slice(), { 10: 'rockets' })).mortars[0].rk, 1);
+  const { s: sim, p } = mk(3); const s = p.ship; p.r.fame = 0; p.r.gold = 99999; s.inv.gold = 99999; s.inv.wood = 60; sim.portAt = () => 0;
+  sim.cmd(p.pid, ['ship', 8]); assert.equal(s.cls, 0, 'level 1 may not buy a steamer'); sim.cmd(p.pid, ['mod', 'dragon']); assert.ok(!s.spare.dragon); sim.cmd(p.pid, ['skin', 7]); assert.notEqual(s.skin, 7, 'the treasure ship keeps her paint');
+  p.r.fame = 60000; sim.cmd(p.pid, ['mod', 'dragon']); assert.equal(s.spare.dragon, 1); sim.cmd(p.pid, ['ship', 7]); assert.equal(s.cls, 7);
+  s.fit = defaultFit(7); sim.refit(s); s.safe = 0; s.rot = 0; s.crew = 20; s.inv.shot = 200; const foe = sim.npc({ cls: 1, fac: 3, x: s.x, z: s.z + 36 }); foe.safe = 0; const h0 = foe.hull;
+  sim.fire(s, foe.x, foe.z); assert.ok(foe.burn > 0 && foe.hull < h0, 'it burns'); const h1 = foe.hull; s.brt = 6; sim.flame(s, foe.x, foe.z); assert.equal(foe.hull, h1, 'the dragon needs a breath'); 
+  s.brt = 0; const h2 = foe.hull; foe.x = s.x; foe.z = s.z - 36; sim.flame(s, foe.x, foe.z); assert.equal(foe.hull, h2, 'nothing burns behind her');
+  s.fit[4] = 'rockets'; sim.refit(s); sim.balls.length = 0; sim.mortar(s, s.x + 70, s.z); assert.equal(sim.balls.length, 6); assert.ok(sim.balls.every((b) => b.big === 3));
 });

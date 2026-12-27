@@ -19,7 +19,7 @@ export class Mesher {
   }
   grid(nx, ny, f, uv, dbl) { // smooth sheet; f(i/nx, j/ny) -> point
     const P = [], N = []; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) P.push(f(i / nx, j / ny)); const at = (i, j) => P[Math.min(ny, Math.max(0, j)) * (nx + 1) + Math.min(nx, Math.max(0, i))];
-    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) N.push(nrm(cross(sub(at(i + 1, j), at(i - 1, j)), sub(at(i, j + 1), at(i, j - 1)))));
+    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { let c = cross(sub(at(i + 1, j), at(i - 1, j)), sub(at(i, j + 1), at(i, j - 1))); if (Math.hypot(...c) < 1e-9) { const q = j ? j - 1 : 1; c = cross(sub(at(i + 1, q), at(i - 1, q)), sub(at(i, j + 1), at(i, j - 1))); } N.push(nrm(c)); } // at the tip of a ball the row has no width: look one row in
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { const k = (j + b) * (nx + 1) + i + a; this.put(P[k], N[k], uv((i + a) / nx, (j + b) / ny, P[k]), undefined, dbl?.((i + a) / nx, (j + b) / ny)); } return this;
   }
   tube(pts, r, n = 8, t = 1.5, cap = true, close = false) { // round bar along a path

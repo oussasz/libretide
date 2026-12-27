@@ -9,6 +9,7 @@ export const STEP = 0.18; // one tread of the ladder to the quarterdeck
 export const fold = (c) => [0.6, 0.8, 1, 1.15][c.g]; // what stands amidships is built to the size of the ship
 export const gunAt = (cls, p) => { const c = CLASSES[cls], hb = hullBeam(c, p.z / c.len); return p.side ? { x: p.side * (hb - 0.5), z: p.z } : p.z > 0 || !c.g ? { x: 0, z: p.z - (p.z < 0 ? 0.7 : 0) } : { x: hb * 0.45, z: -c.len * 0.5 + 0.75 }; };
 export const gunSize = (cls, m) => { const g = CLASSES[cls].g; return (m === 'heavy' ? 1.35 : m === 'chaser' ? 0.95 : 1.05) * (g ? 0.97 + g * 0.05 : 0.84); };
+export const paddleZ = (cls) => { const r = ((CLASSES[cls].rows - 1) / 2) | 0; return (slotPos(cls, r * 3).z + slotPos(cls, r * 3 + 3).z) / 2; }; // paddle wheels turn between two gun ports
 export const wheelAt = (cls) => { const c = CLASSES[cls]; return c.g ? -c.len * 0.355 - 0.95 : -c.len * 0.35 - 0.1; };
 export const ladderAt = (cls) => Math.max(0.9, hullBeam(CLASSES[cls], -0.3) - 0.5 - [0, 1.3, 1.45, 1.5][CLASSES[cls].g] - 0.42);
 
@@ -24,8 +25,9 @@ export function deckMap(cls, fit, broken, qd, clut = []) {
     if (!m) { if (k === 'm') M.hatch.push(p.z); continue; }
     if (m === 'mast') box(0, p.z, 0.02, 0.02, 0.24 + c.g * 0.05 + FEET); else if (out) box(p.x * 0.9, p.z, 0.4, 0.5, 0.05);
     else if (m === 'cannon' || m === 'heavy' || m === 'chaser') { const g = gunAt(cls, p), s = gunSize(cls, m), r = p.side ? 1 : 0; r ? box(g.x - p.side * 0.25 * s, g.z, 0.68 * s, 0.38 * s) : box(g.x, g.z - Math.sign(p.z) * 0.25 * s, 0.38 * s, 0.68 * s); }
-    else if (m === 'hold') box(0, p.z, 0.92 * f, 0.84 * f); else if (m === 'quarters') box(0, p.z, 1.05 * f, 0.95 * f); else if (m === 'mortar') box(0, p.z, 0.95 * f, 0.95 * f); else if (m === 'workshop') { box(0, p.z, 0.9 * f, 0.42 * f); for (const a of [1, -1]) for (const e of [1, -1]) box(a * 1.05 * f, p.z + e * 0.95 * f, 0.03, 0.03, 0.14); }
+    else if (m === 'hold') box(0, p.z, 0.92 * f, 0.84 * f); else if (m === 'quarters') box(0, p.z, 1.05 * f, 0.95 * f); else if (m === 'mortar' || m === 'rockets') box(0, p.z, 0.95 * f, 0.95 * f); else if (m === 'engine') box(0, p.z, 1.0 * f, 1.05 * f); else if (m === 'workshop') { box(0, p.z, 0.9 * f, 0.42 * f); for (const a of [1, -1]) for (const e of [1, -1]) box(a * 1.05 * f, p.z + e * 0.95 * f, 0.03, 0.03, 0.14); }
   }
+  if (c.steam) box(0, paddleZ(cls), 0.62, 0.62);
   for (const [x, z, r] of clut) box(x, z, 0.01, 0.01, r + FEET * 0.7);
   M.seen = new Int32Array(nx * nz).fill(-1); M.from = new Int32Array(nx * nz); M.q = new Int32Array(nx * nz); return M;
 }

@@ -26,12 +26,13 @@ export const DLG = {
   reborn: [[N, 'reborn', "The sea spat you back. It does that... with the ones it isn't finished with."]],
 };
 export const FACN = ['Your crew', 'Merchants', 'Navy', 'Pirates', 'The Drowned'];
-export const SHIPN = ['Sloop', 'Brig', 'Frigate', 'Galleon', 'Fort', 'Corsair', 'Man of war'];
-export const SHIPD = ['Quick and small. Turns inside anything.', 'Two masts, eight guns, room to breathe.', 'A warship. Ten guns and a long reach.', 'A floating fortress. Slow to turn, terrible to face.', '', 'Long, lean and shameless. The fastest thing on this sea.', 'Eight guns a side. Admirals change course for her.'];
+export const SHIPN = ['Sloop', 'Brig', 'Frigate', 'Galleon', 'Fort', 'Corsair', 'Man of war', 'Turtle ship', 'Steam frigate', 'Leviathan'];
+export const SHIPD = ['Quick and small. Turns inside anything.', 'Two masts, eight guns, room to breathe.', 'A warship. Ten guns and a long reach.', 'A floating fortress. Slow to turn, terrible to face.', '', 'Long, lean and shameless. The fastest thing on this sea.', 'Eight guns a side. Admirals change course for her.', 'An iron shell with spikes, and a dragon that breathes fire.', 'Paddle wheels and a boiler. She does not care where the wind blows.', 'Built from the bones of the thing that ate her last captain.'];
 export const BIO = ['The Trade Isles', 'The White Reach', 'The Cinder Sea', 'The Mist', 'The Deep'];
 export const MOD = {
   cannon: ['Cannon', 'One more gun in the broadside.'], heavy: ['Heavy gun', 'Hits almost twice as hard. Shorter reach, slower to load.'], armor: ['Iron plating', 'Shields that part of the side.'], mast: ['Mast', 'Speed. Big hulls need more than one.'], hold: ['Cargo hold', 'Carry 40% more of everything.'],
   quarters: ['Crew quarters', 'More hands aboard.'], mortar: ['Mortar', 'Lobs a shell on any side. Right click.'], workshop: ["Carpenter's shop", 'Repairs her slowly when no one is shooting.'], chaser: ['Chase gun', 'Fires straight ahead or behind.'], ram: ['Iron ram', 'Drive the bow into them.'],
+  dragon: ["Dragon's head", 'Breathes fire over whatever is close ahead.'], rockets: ['Rocket rack', 'Six rockets at once. Loud, wild and wide. Right click.'], engine: ['Steam engine', 'Paddle wheels. Full speed in any wind, even without sails.'],
 };
 export const MONN = ['Kraken', 'Sea serpent', 'Great shark', 'Whale'];
 export const cap = (i) => (i === -1 ? 'The Maelstrom' : CAPITALS[i]?.name || '');
@@ -41,7 +42,7 @@ export const EVT = { // what is it, what do I do
 };
 export const PERKN = { guns: ['Gun drill', 'Reload 9% faster'], eye: ['Keen eye', 'Guns reach 8% further'], helm: ['Steady hand', 'Turn 8% faster'], wind: ['Second wind', 'Bursts of speed last 25% longer'], hands: ['Good bosun', 'Repairs 35% faster, 10% more hold'], purse: ['Silver tongue', '20% more gold from everything'] };
 export const TUNEN = { hull: ['Oak planking', '14% more hull'], iron: ['Heavier shot', '10% more damage'], sails: ['Fine canvas', '4.5% more speed'], rudder: ['Deep rudder', '8% faster turning'] };
-export const SKINN = ['Old oak', 'Black tide', 'Deep blue', 'Red lady', 'Green isle', 'White lady', 'Midnight gold'];
+export const SKINN = ['Old oak', 'Black tide', 'Deep blue', 'Red lady', 'Green isle', 'White lady', 'Midnight gold', '', 'Beast bones', 'The Drowned', 'Ironclad', 'Golden sun'];
 export const STARTN = [['Rover', 'Four guns and a hold. Good at everything.'], ['Fighter', 'Six guns and spare shot, but no hold and little gold.'], ['Runner', 'Two masts and a chase gun. Hard to catch, light in a fight.'], ['Trader', 'Two holds and goods to sell. Rich early, easy prey.']];
 export const LMN = { lighthouse: 'the lighthouse', wreck: 'the wreck', temple: 'the drowned temple', arch: 'the stone arch', fort: 'the broken fort' };
 export const TOAST = {

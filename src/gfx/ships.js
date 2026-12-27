@@ -3,13 +3,14 @@ import * as T from '../../vendor/three.module.min.js';
 import { Mesher, Limb } from './mesher.js';
 import { deckMap, walk, rise, fold, gunAt, gunSize, wheelAt, ladderAt, STEP as TREAD } from './deck.js';
 import { M } from './mats.js';
+import { strange, dragon, engine, rockets, wheelMesh } from './odd.js';
 import { People, POSE, STRIDE, lookOf } from './people.js';
 import { flagGeo, waveFlag, flagMat } from './flags.js';
 import { CLASSES, TOWER, slotPos, slotCount, slotKind, hullBeam, defaultFit, FAC_COLOR, COLORS } from '../data.js';
 import { TAU, clamp, damp, lerp, smooth, waveHeight, maelDip, wrap, mulberry, lerpAngle } from '../core.js';
 
-export const DECK = [1.35, 1.7, 2.1, 2.7, 0, 1.55, 3.05], MAST = [11.5, 15, 18.5, 22, 0, 17.5, 25.5], RAIL = 0.86;
-const DRAFT = [1.4, 1.8, 2.2, 2.8, 0, 1.6, 3.2], QD = [0, 1.0, 1.45, 2.1, 0, 0.85, 2.5];
+export const DECK = [1.35, 1.7, 2.1, 2.7, 0, 1.55, 3.05, 1.95, 1.9, 3.1], MAST = [11.5, 15, 18.5, 22, 0, 17.5, 25.5, 15.5, 17.5, 27], RAIL = 0.86;
+const DRAFT = [1.4, 1.8, 2.2, 2.8, 0, 1.6, 3.2, 1.9, 2.1, 3.3], QD = [0, 1.0, 1.45, 2.1, 0, 0.85, 2.5, 1.2, 1.1, 2.6];
 const sheer = (t) => 2.42 * Math.pow(Math.max(0, t), 2) + Math.pow(Math.max(0, -t), 2);
 const base = (cls, t) => DECK[cls] + sheer(t) * (0.5 + CLASSES[cls].g * 0.2);
 export const deckY = (cls, z) => { const t = z / CLASSES[cls].len; return base(cls, t) + (t < -0.355 ? QD[cls] : 0); };
@@ -28,8 +29,17 @@ const SKIN = [null, // paint a captain can earn; 7 is the treasure ship
   { hull: [5.6, 5.4, 5.0], band: '#23303c', in: '#8d8574', deck: [0.7, 0.6, 0.46], sail: '#ffffff', pat: 1, trim: '#4a4338' },
   { hull: [0.75, 0.75, 0.82], band: '#b98a3a', in: '#26201c', deck: [0.3, 0.25, 0.2], sail: '#4a4346', pat: 3, trim: '#a07a36' },
   { hull: [4.6, 3.1, 1.5], band: '#e0b050', in: '#7c2f22', deck: [0.66, 0.5, 0.32], sail: '#f7e3b0', pat: 1, trim: '#b98a3a' },
+  { hull: [2.0, 1.7, 1.4], band: '#8a7a5c', in: '#4a3a30', deck: [0.4, 0.33, 0.26], sail: '#d2c2a0', pat: 3, trim: '#3a2c22', kit: 'bone' },
+  { hull: [1.05, 1.6, 1.3], band: '#33473a', in: '#22332b', deck: [0.28, 0.33, 0.26], sail: '#9ab8a8', pat: 4, trim: '#24332c', kit: 'weed' },
+  { hull: [1.5, 1.6, 1.75], band: '#3c4246', in: '#33383b', deck: [0.42, 0.36, 0.29], sail: '#b9b4a2', pat: 0, trim: '#2a2d30', kit: 'iron' },
+  { hull: [2.5, 0.75, 0.6], band: '#e0b050', in: '#5a1712', deck: [0.62, 0.46, 0.3], sail: '#f3d98c', pat: 1, trim: '#6b3a14', kit: 'sun' },
 ];
-const skin = (s) => SKIN[s.skin] || LOOK[s.fac];
+const OWN = { // the strange ships do not come out of a yard looking like the others
+  7: { hull: [1.6, 1.15, 0.85], band: '#7a2a1c', in: '#4a2a1c', deck: [0.46, 0.36, 0.26], sail: '#c8a878', pat: 1, trim: '#2f2119' },
+  8: { hull: [0.95, 0.95, 1.05], band: '#d8cdb0', in: '#5a2418', deck: [0.62, 0.5, 0.36], sail: '#eee6d4', pat: 0, trim: '#4a1d14' },
+  9: { hull: [0.95, 0.85, 0.75], band: '#3a2c22', in: '#33261e', deck: [0.34, 0.28, 0.22], sail: '#a8967c', pat: 4, trim: '#221813' },
+};
+const skin = (s) => SKIN[s.skin] || (s.fac === 0 || s.fac === 3 ? OWN[s.cls] : null) || LOOK[s.fac];
 const PR = [[0.05, -1], [0.42, -0.86], [0.78, -0.5], [0.95, -0.1], [1.02, 0.22], [1.045, 0.5], [1.03, 0.78], [0.985, 1]];
 const cr = (a, b, c, d, f) => 0.5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f * f * f);
 function hullAt(cls, t, s, out = 0) { // s: 0 keel .. 7 rail
@@ -61,9 +71,10 @@ function hull(s, look, stripe) {
   // bow: bowsprit, figurehead, anchors
   const B0 = hullAt(cls, 0.44, 7), tip = [0, B0[1] + 1.5 + gz * 0.55, L * 0.5 + 2.6 + gz * 1.25]; g.use('wood').tint('#8a6238', 0, 2); g.bar([0, B0[1] - 0.25, L * 0.4], tip, 0.2 + gz * 0.045, 0.08, 8);
   for (const q of [1, -1]) { const p = hullAt(cls, 0.4, 6.6, 0.14), k = 0.8 + gz * 0.18; if (q > 0) { g.use('wood').tint('#4b3320', 0, 2).bar([p[0] - 0.5, p[1] + 0.12, p[2]], [p[0] + 0.42, p[1] + 0.16, p[2]], 0.09 * k); continue; } g.use('iron', '#1d1c1b').bar([q * p[0], p[1], p[2]], [q * (p[0] + 0.05), p[1] - 1.5 * k, p[2] + 0.1], 0.055 * k).tube([-1, -0.6, 0, 0.6, 1].map((e) => [q * (p[0] + 0.06), p[1] - 1.5 * k + e * e * 0.42 * k, p[2] + 0.1 + e * 0.62 * k]), 0.055 * k, 6); g.use('wood').tint('#4b3320', 0, 2).bar([q * p[0], p[1] - 0.08, p[2] - 0.6 * k], [q * p[0], p[1] - 0.08, p[2] + 0.6 * k], 0.08 * k); }
-  if (big) { const p = hullAt(cls, 0.498, 5.6); g.use('brass', '#9a7434').ball(0, p[1] + 0.35, p[2] + 0.42, 0.26, 0.32, 0.36).ball(0, p[1] - 0.15, p[2] + 0.18, 0.3, 0.5, 0.34).tube([[0, p[1] - 0.4, p[2] + 0.1], [0, p[1] - 0.9, p[2] - 0.1], [0, p[1] - 1.3, p[2] - 0.6]], [0.26, 0.16, 0.05], 7); for (const q of [1, -1]) g.tube([[q * 0.2, p[1] + 0.1, p[2] + 0.2], [q * 0.4, p[1] + 0.2, p[2] - 0.5], [q * 0.55, p[1] - 0.1, p[2] - 1.2]], [0.13, 0.1, 0.03], 6); }
+  if (big && c.id !== 'leviathan' && c.id !== 'turtle' && look.kit !== 'bone' && !s.fit.includes('dragon')) { const p = hullAt(cls, 0.498, 5.6); g.use('brass', '#9a7434').ball(0, p[1] + 0.35, p[2] + 0.42, 0.26, 0.32, 0.36).ball(0, p[1] - 0.15, p[2] + 0.18, 0.3, 0.5, 0.34).tube([[0, p[1] - 0.4, p[2] + 0.1], [0, p[1] - 0.9, p[2] - 0.1], [0, p[1] - 1.3, p[2] - 0.6]], [0.26, 0.16, 0.05], 7); for (const q of [1, -1]) g.tube([[q * 0.2, p[1] + 0.1, p[2] + 0.2], [q * 0.4, p[1] + 0.2, p[2] - 0.5], [q * 0.55, p[1] - 0.1, p[2] - 1.2]], [0.13, 0.1, 0.03], 6); }
   // wheel
   const hz = wheelAt(cls), hy = deckY(cls, hz - 0.3); g.use('wood').tint('#6d431f', 0, 2.2); g.ring(0, hy + 1.02, hz, 0.5, 0.045, 18, 6, 'z'); for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 4, x = Math.cos(a) * 0.68, y = Math.sin(a) * 0.68; g.bar([-x, hy + 1.02 - y, hz], [x, hy + 1.02 + y, hz], 0.025, 0.025, 4); } g.box(0, hy, hz + 0.22, 0.16, 1.15, 0.16); if (gz) g.box(0, hy, hz + 0.5, 0.62, 0.85, 0.3);
+  const odd = s.only ? { stacks: [], wheels: null } : strange(g, { cls, c, L, look, at: hullAt, y: deckY, fit: s.fit, broken: s.broken });
   // clutter
   const clut = [], K = fold(CLASSES[cls]), R = g.R, pail = (x, z, w = 1) => { if (w) clut.push([x, z, 0.26]); g.use('wood').tint('#8a6238', 0.2, 2.2); const y = deckY(cls, z); g.lathe(x, y, z, [[0.001, 0.62], [0.2, 0.62], [0.26, 0.35], [0.22, 0], [0.001, 0]].reverse(), 9); g.use('iron', '#2a2826').ring(x, y + 0.15, z, 0.245, 0.02, 9, 4).ring(x, y + 0.5, z, 0.235, 0.02, 9, 4); }, coil = (x, z) => { clut.push([x, z, 0.3]); g.use('rope').tint('#8d7753', 0.2, 1); const y = deckY(cls, z); for (let i = 0; i < 4; i++) g.ring(x, y + 0.05 + i * 0.055, z, 0.32 - (i & 1) * 0.05, 0.045, 11, 4); };
   for (let i = 0; i < 4 + gz * 3; i++) { const z = (R() * 0.7 - 0.32) * L, q = R() < 0.5 ? 1 : -1; if (!s.fit.some((m, j) => m && slotKind(cls, j) === 's' && Math.sign(slotPos(cls, j).x) === q && Math.abs(slotPos(cls, j).z - z) < 1.25)) { const x = q * (hullBeam(c, z / L) - 0.52); if (gz && z < -0.355 * L + 2.2) continue; R() < 0.5 ? coil(x, z) : pail(x, z); if (R() < 0.4) pail(x - q * 0.1, z + 0.55); } }
@@ -81,7 +92,8 @@ function hull(s, look, stripe) {
     if (m === 'quarters') { g.use('wood').tint(look.trim, 0, 4).box(0, y, p.z, 2.1, 1.05, 1.9, 1.5); g.tint(look.trim, 0, 2.4).box(0, y + 1.05, p.z, 2.35, 0.1, 2.15); g.use('glass', '#3a2a18').box(0, y + 1.14, p.z, 1.1, 0.1, 0.9); g.use('wood').tint(look.trim, 0, 2.4); for (let k = -1; k <= 1; k++) g.box(k * 0.36, y + 1.16, p.z, 0.05, 0.12, 0.92); g.use('glass', '#241a10'); for (const q of [1, -1]) g.box(q * 1.05, y + 0.45, p.z, 0.05, 0.36, 0.5); }
     if (m === 'mortar') { g.use('wood').tint('#5b402a', 0, 2).box(0, y, p.z, 1.9, 0.34, 1.9); g.use('iron', '#26272a'); g.at(0, y + 0.45, p.z - 0.1, 0, 1, 0.5).lathe(0, 0, 0, [[0.001, -0.35], [0.5, -0.25], [0.62, 0.1], [0.56, 0.4], [0.66, 0.95], [0.72, 1.05], [0.46, 1.06], [0.4, 0.4], [0.001, 0.35]], 14); g.at(); for (const q of [1, -1]) g.box(q * 0.72, y + 0.3, p.z, 0.18, 0.5, 0.7); }
     if (m === 'workshop') { g.use('wood').tint('#8a6238', 0, 2).box(0, y + 0.72, p.z, 1.8, 0.1, 0.85); for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) g.box(a * 0.8, y, p.z + b * 0.34, 0.12, 0.72, 0.12).bar([a * 1.05, y, p.z + b * 0.95], [a * 1.05, y + 2, p.z + b * 0.95], 0.05, 0.045, 5); g.use('iron', '#34363a').box(0.35, y + 0.82, p.z, 0.5, 0.12, 0.2).box(0.35, y + 0.94, p.z, 0.62, 0.12, 0.24).bar([-0.6, y + 0.86, p.z], [-0.15, y + 0.86, p.z + 0.2], 0.03).box(-0.6, y + 0.82, p.z, 0.2, 0.1, 0.1); g.use('sail').tint('#b9a27c', 0, 0.9).grid(8, 6, (u, v) => { const x = (0.5 - u) * 2.2; return [x, y + 2.35 - Math.abs(x) * 0.32 - Math.sin(v * Math.PI) * 0.1, p.z + (v - 0.5) * 2.1]; }, (u, v) => [u, v]); }
-    if (K !== 1 && /hold|quarters|mortar|workshop/.test(m)) for (const k in g.B) { const P = g.B[k].p; for (let e = mark[k] || 0; e < P.length; e += 3) { P[e] *= K; P[e + 1] = y + (P[e + 1] - y) * Math.max(K, 0.8); P[e + 2] = p.z + (P[e + 2] - p.z) * K; } }
+    if (m === 'dragon') dragon(g, { cls, c, L, at: hullAt }); if (m === 'rockets') rockets(g, y, p.z); if (m === 'engine') engine(g, y, p.z);
+    if (K !== 1 && /hold|quarters|mortar|workshop|rockets|engine/.test(m)) for (const k in g.B) { const P = g.B[k].p; for (let e = mark[k] || 0; e < P.length; e += 3) { P[e] *= K; P[e + 1] = y + (P[e + 1] - y) * Math.max(K, 0.8); P[e + 2] = p.z + (P[e + 2] - p.z) * K; } }
     if (m === 'ram') { const a = hullAt(cls, 0.49, 3.6); g.use('iron', '#4a4540').tube([[0, 0.5, L * 0.44], [0, 0.35, a[2] + 0.4], [0, 0.15, a[2] + 3]], [0.75, 0.5, 0.05], 8); for (const e of [0.4, 0.9, 1.5]) g.ring(0, 0.35 - e * 0.05, a[2] + e, 0.55 - e * 0.13, 0.07, 10, 5, 'z'); }
     if (m === 'mast') { const h = MAST[cls] * (Math.abs(p.z) < L * 0.12 ? 1 : 0.88), r = 0.2 + gz * 0.05; g.use('wood').tint('#a37a48', 0.1, 1.9); if (br) { g.bar([0, y - 0.1, p.z], [0.12, y + 2.2, p.z], r, r * 0.9, 9); g.tint('#d9b988', 0, 1.8); for (let k = 0; k < 6; k++) { const a = k * 1.05; g.bar([0.12 + Math.cos(a) * r * 0.6, y + 2.1, p.z + Math.sin(a) * r * 0.6], [0.12 + Math.cos(a) * r * 1.1, y + 2.6 + R() * 0.7, p.z + Math.sin(a) * r], 0.07, 0.005, 4); } continue; }
       masts.push({ z: p.z, y, h }); g.tube([[0, y - 0.1, p.z], [0, y + h * 0.56, p.z]], [r, r * 0.82], 10); g.tube([[0, y + h * 0.5, p.z + r * 1.1], [0, y + h, p.z + r * 0.9]], [r * 0.68, r * 0.3], 8); g.tint('#4b3320', 0, 2); g.lathe(0, y + h * 0.545, p.z, [[0.01, 0], [0.5 + gz * 0.13, 0.05], [0.62 + gz * 0.16, 0.16], [0.01, 0.17]], 12); g.use('iron', '#262523'); for (const e of [0.08, 0.2, 0.33]) g.ring(0, y + h * e, p.z, r * (1.02 - e * 0.25), 0.03, 10, 4);
@@ -90,7 +102,7 @@ function hull(s, look, stripe) {
   if (s.only) return { grp: g.group(), masts };
   masts.sort((a, b) => b.z - a.z); g.use('rope').tint('#2c241a', 0, 1); masts.forEach((m, i) => { const f = i ? [0, masts[i - 1].y + 1.2, masts[i - 1].z - 0.2] : null; g.bar([0, m.y + m.h * 0.54, m.z + 0.1], f || [0, B0[1], L * 0.47], 0.03, 0.03, 4); g.bar([0, m.y + m.h * 0.95, m.z + 0.1], i ? [0, masts[i - 1].y + masts[i - 1].h * 0.54, masts[i - 1].z] : tip, 0.022, 0.022, 4); });
   for (const q of [1, -1]) { const p = hullAt(cls, 0.4, 6, 0); g.bar([q * p[0], p[1], p[2]], [0, tip[1] - 0.05, tip[2] - 0.4], 0.018, 0.018, 3); }
-  return { grp: g.group({ under: ['hull', 'wood'] }), masts, tip, hz, clut };
+  return { grp: g.group({ under: ['hull', 'wood'] }), masts, tip, hz, clut, ...odd };
 }
 
 function tower(s) { const g = new Mesher(s.id); g.use('stone', '#d8d0c0', 0); g.lathe(0, -3, 0, [[4.1, 0], [3.7, 3], [3.35, 9], [3.3, 9.3], [3.75, 9.7], [3.75, 10.9]], 20, 3); g.lathe(0, 6.7, 0, [[3.3, 1.2], [3.3, 0.35], [0.01, 0.35]], 20, 3); for (let i = 0; i < 12; i++) { const a = i * 0.5236; g.at(Math.sin(a) * 3.52, 7.9, Math.cos(a) * 3.52, a).box(0, 0, 0, 1.0, 0.75, 0.46, 3); } g.at(); g.use('wood', '#0a0705'); for (let i = 0; i < 6; i++) { const a = i * 1.047 + 0.3; g.at(Math.sin(a) * 3.42, 3 + (i % 2) * 1.6, Math.cos(a) * 3.42, a).box(0, 0, 0, 0.5, 0.8, 0.3); } g.at(); g.use('wood').tint('#7a5a38', 0, 2).bar([0, 6.8, 0], [0, 13, 0], 0.1, 0.05, 6); return g.group(); }
@@ -118,14 +130,14 @@ const gunModel = () => {
 const yardModel = () => { const y = new Mesher(4); y.use('wood').tint('#7d5a34', 0, 2).tube([[-0.5, 0, 0], [-0.25, 0, 0], [0, 0, 0], [0.25, 0, 0], [0.5, 0, 0]], [0.45, 0.8, 1, 0.8, 0.45], 8, 1.5); return y; };
 
 // ---- models for the photo studio (shots.js)
-const LONE = { cannon: 6, heavy: 6, armor: 6, mast: 7, hold: 7, quarters: 7, mortar: 7, workshop: 7, chaser: 15, ram: 15 };
+const LONE = { cannon: 6, heavy: 6, armor: 6, mast: 7, hold: 7, quarters: 7, mortar: 7, workshop: 7, chaser: 15, ram: 15, dragon: 15, rockets: 7, engine: 7 };
 export function partModel(k) {
   const end = (g) => () => g.traverse((m) => m.geometry?.dispose());
   if (/^a\d$/.test(k)) { const g = new Mesher(9), ball = (x, y, z, r) => g.use('iron', '#34363a').ball(x, y, z, r, r, r, 18, 12); if (k === 'a0') ball(0, 0, 0, 0.5); else if (k === 'a1') { ball(-0.62, 0, 0.1, 0.36); ball(0.62, 0.1, -0.1, 0.36); g.use('iron', '#5a5650'); for (let i = 0; i < 7; i++) { const f = i / 6 - 0.5; g.ring(f * 0.72, 0.34 - f * f * 1.5, 0, 0.1, 0.028, 10, 5, i & 1 ? 'y' : 'z'); } } else { for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 0.1 + Math.sqrt(i / 26) * 0.52; ball(Math.cos(a) * r, i < 9 ? 0.2 : 0, Math.sin(a) * r, 0.13); } g.use('sail').tint('#a08a62', 0, 1).lathe(-0.1, 0.12, -0.2, [[0.001, 0], [0.36, 0.02], [0.44, 0.3], [0.36, 0.62], [0.14, 0.74], [0.2, 0.92], [0.001, 0.9]], 14); g.use('rope').tint('#6b5636', 0, 1).ring(-0.1, 0.87, -0.2, 0.15, 0.035, 12, 5); } const G = g.group(); return { g: G, yaw: 0.5, up: 0.5, end: end(G) }; }
   if (/cannon|heavy|chaser/.test(k)) { const G = gunModel().group(); G.scale.set(...{ cannon: [1, 1, 1], heavy: [1.35, 1.25, 1.12], chaser: [0.78, 0.86, 1.3] }[k]); return { g: G, yaw: -0.85, up: 0.3, far: k === 'cannon' ? 1.2 : 1.04, end: end(G) }; }
   const fit = new Array(slotCount(2)).fill(0), i = LONE[k] ?? 7, tall = k === 'mast'; fit[i] = k; const H = hull({ id: 1, cls: 2, fit, only: 1 }, LOOK[0], '#c9b27a'), G = new T.Group(); G.add(H.grp);
   if (tall) for (const m of H.masts) for (const [f, w, h] of [[0.53, 1.0, 0.36], [0.78, 0.8, 0.23]]) { const a = new T.Mesh(sailGeo(LOOK[0], '#e8b04a', 0), M.sail); a.position.set(0, m.y + m.h * f, m.z + 0.42); a.scale.set(9 * w, m.h * h, 2.6); G.add(a); }
-  return { g: G, yaw: k === 'armor' ? 1.15 : k === 'ram' ? 0.95 : 0.6, up: tall ? 0.08 : 0.4, end: () => H.grp.traverse((m) => m.geometry?.dispose()) };
+  return { g: G, yaw: k === 'armor' ? 1.15 : k === 'ram' || k === 'dragon' ? 0.95 : 0.6, up: tall ? 0.08 : 0.4, end: () => H.grp.traverse((m) => m.geometry?.dispose()) };
 }
 export function shipModel(cls, sk = 0) {
   const s = { id: 5, cls, fac: 0, color: 0, fit: defaultFit(cls, () => 0.7), broken: [], skin: sk, fl: '' }, v = { tilt: new T.Group() }; Ships.prototype.build.call(null, s, v); const c = CLASSES[cls], G = v.tilt, yd = yardModel().build().wood, gs = gunModel().build();
@@ -142,8 +154,8 @@ export class Ships {
   clear() { for (const v of this.V.values()) this.kill(v); this.V.clear(); }
   kill(v) { this.scene.remove(v.grp); v.hull?.traverse((m) => m.geometry?.dispose()); v.flag?.geometry.dispose(); }
   build(s, v) {
-    if (v.hull) { v.tilt.remove(v.hull, ...v.sails.map((q) => q.g)); v.hull.traverse((m) => m.geometry?.dispose()); } v.ver = s.ver; v.cls = s.cls; v.sails = []; v.guns = [];
-    const look = skin(s), tint = (s.fac === 0 && COLORS[s.color]) || FAC_COLOR[s.fac], H = s.cls === TOWER ? { grp: tower(s), masts: [] } : hull(s, look, tint); v.hull = H.grp; v.tilt.add(v.hull); v.fk = tint;
+    if (v.hull) { v.tilt.remove(v.hull, ...v.sails.map((q) => q.g), ...(v.wheels || []).map((q) => q.m)); v.hull.traverse((m) => m.geometry?.dispose()); } v.ver = s.ver; v.cls = s.cls; v.sails = []; v.guns = [];
+    const look = skin(s), tint = (s.fac === 0 && COLORS[s.color]) || FAC_COLOR[s.fac], H = s.cls === TOWER ? { grp: tower(s), masts: [] } : hull(s, look, tint); v.hull = H.grp; v.tilt.add(v.hull); v.stacks = H.stacks || []; v.wheels = (H.wheels?.at || []).map((p) => { const m = wheelMesh(T, H.wheels); m.position.set(...p); v.tilt.add(m); return { m, p }; }); v.fk = tint;
     if (v.flag) v.flag.material = flagMat(s.fac, tint, s.fl); else { v.flag = new T.Mesh(flagGeo(), flagMat(s.fac, tint, s.fl)); v.flag.castShadow = true; v.tilt.add(v.flag); }
     if (s.cls === TOWER) { v.flag.position.set(0, 12, 0); v.crew = [0, 1].map((i) => lookOf(s.id * 3 + i, s.fac)); return; }
     const c = CLASSES[s.cls], L = c.len; v.hz = H.hz; let top = [0, DECK[s.cls] + 5, 0];
@@ -151,7 +163,7 @@ export class Ships {
     const sail = (kind, x, y, z, ry, w, h, bel, sw = 0) => { const G = new T.Group(); G.position.set(x, y, z); const m = new T.Mesh(sailGeo(look, tint, kind), s.fac === 4 ? M.gsail : M.sail); m.castShadow = s.fac !== 4; m.receiveShadow = true; G.add(m); v.sails.push({ g: G, m, kind, w, h, bel, ry, sw }); v.tilt.add(G); };
     H.masts.forEach((m, j) => { if (m.y + m.h > top[1]) top = [0, m.y + m.h, m.z + 0.2]; const W = c.beam * (1.5 - c.g * 0.05), rows = c.g > 1 ? [[0.53, 1.12, 0.36], [0.78, 0.92, 0.235], [0.95, 0.64, 0.15]] : [[0.56, 1.14, 0.36], [0.88, 0.84, 0.3]]; for (const [f, w, h] of rows) sail(0, 0, m.y + m.h * f, m.z + 0.42, 0, W * w, m.h * h, 1);
       if (j === 0) { const a = [0, m.y + m.h * 0.8, m.z + 0.5], n = c.g > 1 ? 3 : 2; for (let k = 0; k < n; k++) { const e = 1 - k * 0.27, h = (a[1] - H.tip[1]) * (0.9 - k * 0.1), run = (H.tip[2] - a[2]) * e; v.jib = 1; const G = new T.Group(); G.position.set(0, a[1] - k * m.h * 0.06, a[2] + k * 0.1); const M1 = new T.Mesh(sailGeo(look, tint, 2), s.fac === 4 ? M.gsail : M.sail); M1.castShadow = true; const lean = Math.atan2(run, h); G.add(M1); v.sails.push({ g: G, m: M1, kind: 2, w: h * 0.9, h: Math.hypot(h, run) * 0.93, bel: 0.12, ry: Math.PI / 2, lean }); v.tilt.add(G); } }
-      if (j === H.masts.length - 1) sail(1, 0, m.y + m.h * 0.46, m.z - 0.4, Math.PI / 2, Math.min(L * 0.34, m.z + L * 0.56), m.h * 0.34, 0.13); });
+      if (j === H.masts.length - 1 && !v.stacks.length) sail(1, 0, m.y + m.h * 0.46, m.z - 0.4, Math.PI / 2, Math.min(L * 0.34, m.z + L * 0.56), m.h * 0.34, 0.13); });
     v.flag.position.set(top[0], top[1] - 0.2, top[2]); v.flag.scale.setScalar(0.62 + c.g * 0.17); v.lamp = [0, 0, -L * 0.5];
     const R = mulberry(s.id * 7 + 1); v.pts = Array.from({ length: 16 }, () => { const z = (R() * 0.66 - 0.32) * L; return [(R() < 0.5 ? -1 : 1) * hullBeam(c, z / L) * (0.38 + R() * 0.2), z]; }); v.R = Array.from({ length: 48 }, R); v.crew = Array.from({ length: 24 }, (_, i) => lookOf(s.id * 31 + i, s.fac, i === 0, tint, s.av)); v.masts = H.masts; v.map = deckMap(s.cls, s.fit, s.broken, QD[s.cls], H.clut); if (v.wc !== s.cls) { v.wc = s.cls; v.w = Array.from({ length: 24 }, (_, i) => ({ ph: v.R[i] * 6, k: 0 })); } else for (const w of v.w) w.key = null;
   }
@@ -184,6 +196,7 @@ export class Ships {
       if (night > 0.02 && !s.dead) this.glow.push({ x: s.x - sn * c.len * 0.5, y: py + DECK[s.cls] + 2.2, z: s.z - cs * c.len * 0.5, r: 15 + c.g * 3, c: s.fac === 4 ? 1 : 0, d: d - (s === own ? 200 : 0), i: s === own ? 1.35 : 1 });
       if (d > near) continue;
       for (const g of v.guns) { g.rec = Math.max(0, g.rec - dt * 0.55); if (ng >= 420) break; const r = g.rec > 0.86 ? (1 - g.rec) * 7 : smooth(0, 0.7, g.rec), o = -r * 0.55; TR(M4, g.x + Math.sin(g.r) * o, g.y, g.z + Math.cos(g.r) * o, g.r, g.k).premultiply(MW); for (const m of this.guns) m.setMatrixAt(ng, M4); ng++; }
+      if (v.wheels.length) { const on = s.st?.steam && !s.dead, go = spd * Math.sign(sp || 1); v.spin = damp(v.spin || 0, on || s.dead ? go / 2.1 : go / 6, 2, dt); for (const w of v.wheels) { w.m.rotation.x += v.spin * dt; if (Math.abs(v.spin) > 0.4) { P3.set(w.p[0], 0, w.p[2]).applyMatrix4(MW); wake.dab(P3.x - sn * 1.6, P3.z - cs * 1.6, 1.3, 2.2, s.rot, clamp(spd / 9, 0, 1)); if (Math.random() < dt * spd * 0.8) this.spray?.(P3.x - sn * 1.8, P3.z - cs * 1.8, s.rot + Math.PI, 0.5, 2); } } if (on) for (const q of v.stacks) if (Math.random() < dt * (5 + spd * 1.4)) this.puff?.(P3.set(...q).applyMatrix4(MW), c.g); }
       this.anchor(s, v, c, dt, MW, d < 260);
       if (cam.h > 135 || d > crewed) continue; this.man(s, v, c, t, dt, MW, P, ds, spd);
     }
