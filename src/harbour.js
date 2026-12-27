@@ -5,7 +5,8 @@ import { FAC_COLOR, COLORS } from './data.js';
 import { FLAGS, flagSrc } from './flags.js';
 import { NetSession } from './net.js';
 import { facesHtml } from './home.js';
-import { esc, face } from './ui.js';
+import { esc, face, ico } from './ui.js';
+import { openFlag } from './flagroom.js';
 import { EVT, cap } from './text.js';
 
 const $ = (i) => document.getElementById(i);
@@ -19,9 +20,7 @@ const WHY = {
 };
 export const why = (k) => WHY[k] || SILENT;
 const flag = (c, big) => `<img class="fl ${big || ''}" src="${flagSrc(c)}" alt="${esc(FLAGS[c] || 'All nations')}" title="${esc(FLAGS[c] || 'All nations')}" loading="lazy">`;
-const LOOK = ['color', 'flag', 'av', 'skin', 'build'];
-const STAR = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.8l2.5 5.3 5.700.8-4.200 4 1.100 5.700L10 14.800l-5.100 2.800 1.100-5.700-4.200-4 5.700-.8z"/></svg>';
-const LOCK = '<svg class="lk" viewBox="0 0 20 20" aria-label="Private"><path d="M5 9h10v8H5zM7 9V6a3 3 0 0 1 6 0v3"/></svg>';
+const LOOK = ['color', 'flag', 'av', 'skin', 'build', 'draw'];
 const TABS = [['all', 'All servers'], ['fav', 'Favourites'], ['seen', 'Recent'], ['mine', 'My servers'], ['top', 'Best captains']];
 // a guess to start from. English browsers say US all over the world, so that one needs a second witness.
 const home = () => { try { const z = Intl.DateTimeFormat().resolvedOptions().timeZone, r = { 'Africa/Algiers': 'dz' }[z] || new Intl.Locale(navigator.language).region?.toLowerCase(); return FLAGS[r] && (r !== 'us' || z.startsWith('America/')) ? r : ''; } catch { return ''; } };
@@ -91,7 +90,7 @@ export class Harbour {
       return `<p class="none">${N[this.tab]}</p>`;
     }
     const th = (k, n, c = '') => `<th class="${c}" aria-sort="${this.sort === k ? (this.dir < 0 ? 'descending' : 'ascending') : 'none'}"><button data-a="h|sort|${k}">${n}${this.sort === k ? (this.dir < 0 ? ' ↓' : ' ↑') : ''}</button></th>`;
-    const row = (s) => `<tr class="${s.id === this.sel ? 'on' : ''}" data-a="h|sel|${s.id}" data-id="${s.id}"><td><button class="nm" data-a="h|sel|${s.id}">${flag(s.flag)}<span><b>${esc(s.name)}</b>${s.open ? '' : LOCK}<small>${s.host ? `by ${esc(s.host)}` : 'open to everyone'}</small></span></button></td><td class="pc"><b>${s.players}</b>/${s.max}<u><i style="width:${(s.players / s.max) * 100}%" class="${s.players >= s.max ? 'full' : ''}"></i></u></td><td class="w">${this.now(s)}</td><td class="n w">${freed(s)} of ${CAPITALS.length}</td><td class="n w">${this.age(s.created)}</td><td><button class="star ${this.favs.has(s.id) ? 'on' : ''}" data-a="h|fav|${s.id}" aria-label="Favourite" aria-pressed="${this.favs.has(s.id)}">${STAR}</button></td></tr>`;
+    const row = (s) => `<tr class="${s.id === this.sel ? 'on' : ''}" data-a="h|sel|${s.id}" data-id="${s.id}"><td><button class="nm" data-a="h|sel|${s.id}">${flag(s.flag)}<span><b>${esc(s.name)}</b>${s.open ? '' : '<em class="lk">private</em>'}<small>${s.host ? `by ${esc(s.host)}` : 'open to everyone'}</small></span></button></td><td class="pc"><b>${s.players}</b>/${s.max}<u><i style="width:${(s.players / s.max) * 100}%" class="${s.players >= s.max ? 'full' : ''}"></i></u></td><td class="w">${this.now(s)}</td><td class="n w">${freed(s)} of ${CAPITALS.length}</td><td class="n w">${this.age(s.created)}</td><td><button class="star ${this.favs.has(s.id) ? 'on' : ''}" data-a="h|fav|${s.id}" aria-label="Favourite" aria-pressed="${this.favs.has(s.id)}">${ico('fame')}</button></td></tr>`;
     return `<table><thead><tr>${th('name', 'Server')}${th('players', 'Captains')}<th class="w">Right now</th>${th('own', 'Ports freed', 'w')}${th('created', 'Age', 'w')}<th></th></tr></thead><tbody>${L.map(row).join('')}</tbody></table>`;
   }
   people(L) { return `<ul>${L.map((p) => `<li>${face(p.av, p.c)}${p.fl ? flag(p.fl) : ''}<b>${esc(p.n)}</b><em>${p.f}</em></li>`).join('')}</ul>`; }
@@ -179,7 +178,7 @@ export class Harbour {
   }
   async find(code) { try { return (await this.api('GET', `/seas/${code}`)).sea; } catch { return null; } }
   owner(S) { // the captain list an owner gets in the pause menu
-    if (!S.net || S.info?.owner !== S.pid) return ''; const L = S.players.filter((p) => p.pid !== S.pid); return `<h3>Your server</h3>${L.length ? L.map((p) => `<div class="row"><div><b>${esc(p.n)}</b></div><div><button data-a="h|kick|${p.pid}">Send off</button><button class="bad" data-a="h|ban|${p.pid}">Ban</button></div></div>`).join('') : '<p class="dim">You are alone here. Send someone the link.</p>'}`;
+    if (!S.net || S.info?.owner !== S.pid) return ''; const L = S.players.filter((p) => p.pid !== S.pid); return `<h3>Your server</h3>${L.length ? L.map((p) => `<div class="row"><div class="tx"><b>${esc(p.n)}</b></div><div class="bs"><button data-a="h|kick|${p.pid}">Send off</button><button class="bad" data-a="h|ban|${p.pid}">Ban</button></div></div>`).join('') : '<p class="dim">You are alone here. Send someone the link.</p>'}`;
   }
 
   // ------------------------------------------------------------ buttons
@@ -211,11 +210,12 @@ export class Harbour {
     } else if (n === 'flags') { const e = $(id).lastElementChild; e.hidden = !e.hidden; if (!e.hidden) e.querySelector('input').focus(); }
     else if (n === 'flag') { const c = String(a[1]), e = $(id); if (id === 'hf') { this.form.flag = c; e.querySelector('.cur').innerHTML = `${flag(c)}<span>${esc(FLAGS[c])}</span>`; e.lastElementChild.hidden = true; } else this.wear({ flag: c }); }
     else if (n === 'col') this.wear({ color: a[0] });
+    else if (n === 'draw') openFlag(A, (draw) => { this.wear({ draw }); if (A.S) A.S.cmd('flag', draw); });
     else if (n === 'faces') this.open('face'); else if (n === 'face') this.wear({ av: a[0] }); else if (n === 'ship') this.wear({ build: a[0] }); else if (n === 'paint') this.wear({ skin: a[0] });
     else if (n === 'tops') { this.tab = 'top'; this.do('go', []); }
     else if (n === 'kick' || n === 'ban') { try { await this.api('POST', `/seas/${A.S.code}/kick`, { pid: id, ban: n === 'ban' }); A.ui.toast(n === 'ban' ? 'They will not come back.' : 'Sent off.', 'good'); } catch (e) { A.ui.toast(e.message, 'bad'); } A.ui.modal.hidden = true; }
   }
-  wear(v) { const A = this.app; Object.assign(A.meI, v); if (this.me) Object.assign(this.me, v); A.saveMe(); A.D?.wear(A.info()); if (this.token) { clearTimeout(this.mt); this.wv = { ...this.wv, ...v }; this.mt = setTimeout(() => { this.api('PATCH', '/me', this.wv).catch(() => {}); this.wv = null; }, 500); } A.title(); }
+  wear(v) { const A = this.app; Object.assign(A.meI, v); if (this.me) Object.assign(this.me, v); A.saveMe(); if (!A.S) A.D?.wear(A.info()); if (this.token) { clearTimeout(this.mt); this.wv = { ...this.wv, ...v }; this.mt = setTimeout(() => { this.api('PATCH', '/me', this.wv).catch(() => {}); this.wv = null; }, 500); } if (!A.S) A.title(); }
   input(e) {
     const t = e.target; if (t.id === 'hq') { this.q = t.value; this.fill(); } else if (t.id === 'hfull' || t.id === 'hempty') { const k = t.id.slice(1); this[k] = +t.checked; write(`lt.${k}`, this[k]); this.fill(); } else if (t.id === 'sm') $('sml').textContent = t.value;
     else if (t.closest?.('.fp')) { const q = t.value.trim().toLowerCase(); for (const b of t.nextElementSibling.children) b.hidden = !b.dataset.n.includes(q); }

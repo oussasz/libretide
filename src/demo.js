@@ -7,7 +7,7 @@ export class Demo {
     const add = (id, cls, fac, dx, dz, color, style = 0) => { const fit = defaultFit(cls, () => 0.2, style); this.ships.set(id, { id, cls, fac, color, name: '', fit, broken: [], st: shipStats(cls, fit), dx, dz, x: 0, z: 0, rot: 0, vx: 0, vz: 0, w: 0, sail: 3, turn: 0, hull: 1, rig: 1, crew: 30, ver: 1, vis: true }); };
     add(1, o.cls ?? 0, o.fac ?? 0, 0, 0, 0); add(2, 2, 0, -46, 44, 1); if (o.more) { add(3, 1, 3, 40, 10); add(4, 3, 2, -10, -50); add(5, 2, 4, 70, -40); add(6, 0, 1, 60, 40); }
   }
-  wear(l) { const s = this.ships.get(1); s.fit = STARTERS[l.build]?.fit || s.fit; s.st = shipStats(0, s.fit); s.skin = l.skin; s.fl = l.flag; s.av = l.av; s.color = l.color; s.ver++; } // the captain's own ship
+  wear(l) { const s = this.ships.get(1); s.fit = STARTERS[l.build]?.fit || s.fit; s.st = shipStats(0, s.fit); s.skin = l.skin; s.fl = l.draw; s.av = l.av; s.color = l.color; s.ver++; } // the captain's own ship
   get my() { return null; }
   get lead() { return this.ships.get(1); }
   fire() {} on() {}

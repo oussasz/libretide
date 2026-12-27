@@ -25,7 +25,7 @@ class App {
   zoomBy(k) { const i = this.set.cam, c = CAMS[i]; this.set.zm[i] = clamp(this.set.zm[i] * k, c.min, c.max); clearTimeout(this.zt); this.zt = setTimeout(() => this.saveSet(), 600); }
   view(i, quiet) { this.set.cam = (i + CAMS.length) % CAMS.length; this.saveSet(); if (!quiet) this.ui.camera(CAMS[this.set.cam]); }
   saveSet() { write('bt.set', this.set); }
-  saveMe() { if (!this.meI.tmp) write('bt.me', { pid: this.meI.pid, name: this.meI.name, color: this.meI.color, flag: this.meI.flag || '', av: this.meI.av, skin: this.meI.skin, build: this.meI.build }); }
+  saveMe() { if (!this.meI.tmp) write('bt.me', { pid: this.meI.pid, name: this.meI.name, color: this.meI.color, flag: this.meI.flag || '', draw: this.meI.draw || '', av: this.meI.av, skin: this.meI.skin, build: this.meI.build }); }
   async boot() {
     const b = document.querySelector('#load b'); let gl = null; try { gl = document.createElement('canvas').getContext('webgl2'); } catch { /* none */ }
     if (!gl) { $('load').innerHTML = `<h1>${NAME}</h1><p>This browser cannot draw the sea. Turn on hardware acceleration, or open the game in Chrome, Edge or Firefox.</p>`; return; }
@@ -56,7 +56,7 @@ class App {
     else if (n === 'join') { const c = ($('cd')?.value || this.join).toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.length !== 6) { this.err = 'A code has six letters or digits.'; this.title(); return; } this.join = c; this.connect(c); }
     else if (n === 'revive') { const g = store.get(this.offer); if (g) this.host(g); } else if (n === 'stay') { const g = this.S?.backup || store.get(this.S?.code); if (g) { this.S.close(); this.ui.modal.hidden = true; this.host(g); } }
   }
-  info() { return { pid: this.meI.pid, name: (this.meI.name || 'Captain').trim() || 'Captain', color: this.meI.color, flag: this.meI.flag || '', av: this.meI.av | 0, skin: this.meI.skin | 0, build: this.meI.build | 0 }; }
+  info() { return { pid: this.meI.pid, name: (this.meI.name || 'Captain').trim() || 'Captain', color: this.meI.color, flag: this.meI.flag || '', draw: this.meI.draw || '', av: this.meI.av | 0, skin: this.meI.skin | 0, build: this.meI.build | 0 }; }
   host(g) { this.begin(new HostSession(g, this.info(), true)); }
   async resume(id) { // a shared world may already be open on a friend's machine
     const g = store.get(id); if (!g) { this.err = 'That save is damaged.'; this.title(); return; } const alone = !g.shared && Object.keys(g.players).length < 2; // even then it may be open in another tab

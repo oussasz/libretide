@@ -6,6 +6,7 @@ import { Chart } from './chart.js';
 import { MiniMap } from './minimap.js';
 import { NAME } from './config.js';
 import { flagSrc } from './flags.js';
+import { flagUrl } from './banner.js';
 
 export { COLORS };
 export const pcol = (c) => COLORS[(c | 0) % COLORS.length];
@@ -216,7 +217,7 @@ export class UI {
   pips(l, n) { return `<span class="pips">${Array.from({ length: n }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span>`; }
   p_captain(me, m) {
     return `<div class="fam"><b>${me.lvl}</b><div><strong>${rankOf(me.lvl)}</strong><span>${me.fame} fame, ${me.hi - me.fame} more for level ${me.lvl + 1}</span><u><i style="width:${clamp((me.fame - me.lo) / (me.hi - me.lo || 1), 0, 1) * 100}%"></i></u></div></div><h3>Skills${me.pts ? ` <em>${me.pts} to spend</em>` : ''}</h3>${Object.keys(PERKS).map((k) => { const l = me.perks[k] || 0; return this.row(`${PERKN[k][0]} ${this.pips(l, PERKS[k])}`, PERKN[k][1], l >= PERKS[k] ? '<em>Mastered</em>' : this.bt('Learn', `c|perk|${k}`, !me.pts, me.pts ? 'pri' : ''), ico(k, 'big')); }).join('')}
-      <h3>Paint</h3><div class="paint">${SKINN.map((n, i) => { const need = SKIN_LVL[i], ok = me.lvl >= need; return `<button data-a="c|skin|${i}" class="s${i} ${me.skin === i ? 'on' : ''}" ${ok ? '' : 'disabled'}>${this.shot(`s:${m.cls}:${i}`, 'ship')}<b>${n}</b><small>${me.skin === i ? 'yours' : ok ? '' : `level ${need}`}</small></button>`; }).join('')}</div>`;
+      <h3>Your flag</h3>${this.row('What flies from your mast', 'Draw it by hand. Everyone at sea will know it.', this.bt('Draw it', 'h|draw', 0, 'pri'), `<img class="ph fl2" src="${flagUrl(this.app.meI.draw, this.app.meI.color)}" alt="">`)}<h3>Paint</h3><div class="paint">${SKINN.map((n, i) => { const need = SKIN_LVL[i], ok = me.lvl >= need; return `<button data-a="c|skin|${i}" class="s${i} ${me.skin === i ? 'on' : ''}" ${ok ? '' : 'disabled'}>${this.shot(`s:${m.cls}:${i}`, 'ship')}<b>${n}</b><small>${me.skin === i ? 'yours' : ok ? '' : `level ${need}`}</small></button>`; }).join('')}</div>`;
   }
   p_ship(me, m) {
     return `<header><div><h2>${me.aboard ? `${esc(m.name)}'s ship` : `Your ${SHIPN[m.cls].toLowerCase()}`}</h2><p>The hold takes ${me.cap} of each</p></div><strong>${this.gp(me.gold)}</strong></header><nav>${[['ship', 'Ship'], ['captain', me.pts ? `Captain <em>${me.pts}</em>` : 'Captain']].map(([k, n]) => `<button data-a="ptab|${k}" class="${(this.ptab || 'ship') === k ? 'on' : ''}">${n}</button>`).join('')}</nav>${this.ptab === 'captain' ? this.p_captain(me, m) : `${this.t_workshop(me, m)}${me.esc.length ? `<h3>Your fleet</h3>${me.esc.map((e) => this.row(esc(e.n), `${SHIPN[e.c]}, hull ${e.h}%`, this.bt('Let go', `c|dismiss|${e.id}`))).join('')}` : ''}${me.quests.length ? `<h3>Contracts</h3>${me.quests.map((q) => this.row(...this.qtext(q), this.gp(q.g), this.qpic(q))).join('')}` : ''}<h3>What they think of you</h3>${[1, 2, 3].map((f) => `<div class="st bal"><span>${FACN[f]}</span><u><i style="left:${50 + me.rep[f] * 0.46}%;background:${FAC_COLOR[f]}"></i></u><em>${me.rep[f] < -25 ? 'enemy' : me.rep[f] > 25 ? 'friend' : 'wary'}</em></div>`).join('')}`}`;

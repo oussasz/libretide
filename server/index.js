@@ -46,8 +46,8 @@ export function start(env = process.env) {
     if (b.open !== undefined || !part) v.open = b.open ? 1 : 0;
     return v;
   };
-  const person = (b, me) => { const v = {}; if (b.name !== undefined) { v.name = tidy(b.name, 18); if (v.name.length < 2 || rude(v.name)) throw { s: 400, m: 'Pick another name.' }; if (db.taken(v.name, me)) throw { s: 409, m: 'That name belongs to someone. Log in, or pick another.' }; } if (b.color !== undefined) v.color = Math.max(0, Math.min(19, b.color | 0)); const L = lookFrom(b); if (b.flag !== undefined) v.flag = Object.hasOwn(FLAGS, L.flag) ? L.flag : ''; for (const k of ['av', 'skin', 'build']) if (b[k] !== undefined) v[k] = L[k]; return v; };
-  const pub = (u) => ({ id: u.id, name: u.name, color: u.color, flag: u.flag, av: u.av, skin: u.skin, build: u.build, account: !!u.login, created: u.created, ...db.stats(u.id) });
+  const person = (b, me) => { const v = {}; if (b.name !== undefined) { v.name = tidy(b.name, 18); if (v.name.length < 2 || rude(v.name)) throw { s: 400, m: 'Pick another name.' }; if (db.taken(v.name, me)) throw { s: 409, m: 'That name belongs to someone. Log in, or pick another.' }; } if (b.color !== undefined) v.color = Math.max(0, Math.min(19, b.color | 0)); const L = lookFrom(b); if (b.flag !== undefined) v.flag = Object.hasOwn(FLAGS, L.flag) ? L.flag : ''; for (const k of ['av', 'skin', 'build', 'draw']) if (b[k] !== undefined) v[k] = L[k]; return v; };
+  const pub = (u) => ({ id: u.id, name: u.name, color: u.color, flag: u.flag, av: u.av, skin: u.skin, build: u.build, draw: u.draw, account: !!u.login, created: u.created, ...db.stats(u.id) });
   const pass = (p) => { if (typeof p !== 'string' || p.length < 8 || p.length > 100) throw { s: 400, m: 'A password needs at least eight characters.' }; return p; };
 
   // ---------------------------------------------------------------- the desk

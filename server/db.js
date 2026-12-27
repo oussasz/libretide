@@ -14,7 +14,7 @@ export class Db {
   constructor(file) {
     const d = (this.d = new DatabaseSync(file));
     d.exec(`PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;
-      CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL, login TEXT UNIQUE, pass TEXT, recover TEXT, color INTEGER NOT NULL DEFAULT 0, flag TEXT NOT NULL DEFAULT '', av INTEGER NOT NULL DEFAULT 0, skin INTEGER NOT NULL DEFAULT 0, build INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, seen INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL, login TEXT UNIQUE, pass TEXT, recover TEXT, color INTEGER NOT NULL DEFAULT 0, flag TEXT NOT NULL DEFAULT '', av INTEGER NOT NULL DEFAULT 0, skin INTEGER NOT NULL DEFAULT 0, build INTEGER NOT NULL DEFAULT 0, draw TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, seen INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS tokens (hash TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, created INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS worlds (id TEXT PRIMARY KEY, name TEXT NOT NULL, flag TEXT NOT NULL, about TEXT NOT NULL DEFAULT '', owner TEXT REFERENCES users(id) ON DELETE SET NULL, open INTEGER NOT NULL DEFAULT 1, max INTEGER NOT NULL, created INTEGER NOT NULL, active INTEGER NOT NULL, season INTEGER NOT NULL DEFAULT 1, meta TEXT NOT NULL, save BLOB NOT NULL);
       CREATE TABLE IF NOT EXISTS favs (user TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, world TEXT NOT NULL REFERENCES worlds(id) ON DELETE CASCADE, PRIMARY KEY (user, world));
@@ -23,7 +23,7 @@ export class Db {
       CREATE TABLE IF NOT EXISTS reports (at INTEGER NOT NULL, user TEXT, world TEXT NOT NULL, why TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS worlds_active ON worlds (open, active DESC); CREATE INDEX IF NOT EXISTS visits_user ON visits (user, at DESC);`);
     // A column added after the first release goes here too, so that old files get it.
-    for (const [t, c, how] of [['users', 'av', 'INTEGER NOT NULL DEFAULT 0'], ['users', 'skin', 'INTEGER NOT NULL DEFAULT 0'], ['users', 'build', 'INTEGER NOT NULL DEFAULT 0']]) if (!d.prepare(`PRAGMA table_info(${t})`).all().some((x) => x.name === c)) d.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${how}`);
+    for (const [t, c, how] of [['users', 'av', 'INTEGER NOT NULL DEFAULT 0'], ['users', 'skin', 'INTEGER NOT NULL DEFAULT 0'], ['users', 'build', 'INTEGER NOT NULL DEFAULT 0'], ['users', 'draw', "TEXT NOT NULL DEFAULT ''"]]) if (!d.prepare(`PRAGMA table_info(${t})`).all().some((x) => x.name === c)) d.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${how}`);
     this.q = {}; this.dead = 0;
   }
   p(sql) { return (this.q[sql] ||= this.d.prepare(sql)); }
@@ -35,12 +35,12 @@ export class Db {
   token(user) { const t = randomBytes(24).toString('base64url'); this.run('INSERT INTO tokens VALUES (?,?,?)', sha(t), user, now()); this.run('DELETE FROM tokens WHERE user = ? AND hash NOT IN (SELECT hash FROM tokens WHERE user = ? ORDER BY created DESC LIMIT 12)', user, user); return t; }
   who(t) { return typeof t === 'string' && t.length < 80 ? this.one('SELECT u.* FROM tokens t JOIN users u ON u.id = t.user WHERE t.hash = ?', sha(t)) : undefined; }
   logout(t) { this.run('DELETE FROM tokens WHERE hash = ?', sha(t)); }
-  guest(v) { const id = randomBytes(9).toString('base64url'); this.run('INSERT INTO users (id,name,color,flag,av,skin,build,created,seen) VALUES (?,?,?,?,?,?,?,?,?)', id, v.name, v.color, v.flag, v.av, v.skin, v.build, now(), now()); return id; }
+  guest(v) { const id = randomBytes(9).toString('base64url'); this.run('INSERT INTO users (id,name,color,flag,av,skin,build,draw,created,seen) VALUES (?,?,?,?,?,?,?,?,?,?)', id, v.name, v.color, v.flag, v.av, v.skin, v.build, v.draw || '', now(), now()); return id; }
   taken(name, but) { const u = this.one('SELECT id FROM users WHERE login = ?', name.toLowerCase()); return !!u && u.id !== but; }
   async signup(id, name, pass) { const r = code(12), h = await hash(pass), rh = await hash(r); if (this.taken(name, id)) return null; this.run('UPDATE users SET name = ?, login = ?, pass = ?, recover = ? WHERE id = ?', name, name.toLowerCase(), h, rh, id); return r; }
   async login(name, pass) { const u = this.one('SELECT * FROM users WHERE login = ?', name.toLowerCase()); return (await same(pass, u?.pass)) ? u : null; }
   async recover(name, rec, pass) { const u = this.one('SELECT * FROM users WHERE login = ?', name.toLowerCase()); if (!(await same(rec, u?.recover))) return null; const r = code(12), h = await hash(pass), rh = await hash(r); this.run('UPDATE users SET pass = ?, recover = ? WHERE id = ?', h, rh, u.id); this.run('DELETE FROM tokens WHERE user = ?', u.id); return { u, r }; }
-  edit(id, v) { for (const k of ['name', 'color', 'flag', 'av', 'skin', 'build']) if (v[k] !== undefined) this.run(`UPDATE users SET ${k} = ? WHERE id = ?`, v[k], id); }
+  edit(id, v) { for (const k of ['name', 'color', 'flag', 'av', 'skin', 'build', 'draw']) if (v[k] !== undefined) this.run(`UPDATE users SET ${k} = ? WHERE id = ?`, v[k], id); }
   forget(id) { this.run('DELETE FROM users WHERE id = ?', id); }
   stats(id) { return this.one('SELECT COALESCE(SUM(fame),0) fame, COALESCE(SUM(sunk),0) sunk, COUNT(*) seas FROM visits WHERE user = ?', id); }
   top(n = 50) { return this.all('SELECT u.name n, u.flag fl, u.av av, u.color c, SUM(v.fame) f, SUM(v.sunk) k, COUNT(*) seas FROM visits v JOIN users u ON u.id = v.user WHERE u.login IS NOT NULL GROUP BY u.id HAVING SUM(v.fame) > 0 ORDER BY f DESC LIMIT ?', n); }

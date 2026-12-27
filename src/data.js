@@ -76,7 +76,10 @@ export const FACES = [
 ];
 export const N_FACE = 32;
 // what a client says about its looks, made safe
-export const lookFrom = (o = {}) => { const n = (v, m) => (Number.isInteger(v) && v >= 0 && v < m ? v : 0); return { flag: typeof o.flag === 'string' && /^[a-z]{2}$/.test(o.flag) ? o.flag : '', av: n(o.av, N_FACE), skin: n(o.skin, SKIN_LVL.length), build: n(o.build, STARTERS.length) }; };
+// A flag a captain drew: letters and digits only, so it is safe wherever it goes. What they mean is in src/banner.js.
+export const DRAW_MAX = 1400;
+export const drawFrom = (v) => (typeof v === 'string' && v.length <= DRAW_MAX && /^1[A-Za-z0-9_-]{4,}$/.test(v) ? v : '');
+export const lookFrom = (o = {}) => { const n = (v, m) => (Number.isInteger(v) && v >= 0 && v < m ? v : 0); return { flag: typeof o.flag === 'string' && /^[a-z]{2}$/.test(o.flag) ? o.flag : '', av: n(o.av, N_FACE), skin: n(o.skin, SKIN_LVL.length), build: n(o.build, STARTERS.length), draw: drawFrom(o.draw) }; };
 
 // What a captain learns (one point a level) and what a yard can do to a hull. Both last for good.
 export const PERKS = { guns: 3, eye: 3, helm: 3, wind: 3, hands: 3, purse: 3 };

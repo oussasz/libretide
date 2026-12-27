@@ -1,4 +1,5 @@
 // One sea with captains in it. The rules live in src/sim.js; this only keeps time, talks and saves.
+import { DRAW_MAX } from '../src/data.js';
 import { Sim, STEP } from '../src/sim.js';
 import { encodeSnap, welcome, captains, newsFor } from '../src/wire.js';
 import { clean } from './words.js';
@@ -29,7 +30,7 @@ export class Room {
   recv(l, d) {
     if (d.k === 'in') { const i = d.i; if (!i || typeof i !== 'object') return; const s = `${i.turn}${i.sail}${i.fire}${Math.round(i.ax / 4)}${Math.round(i.az / 4)}`; if (s !== l.last) { l.last = s; l.moved = Date.now(); } this.sim.setInput(l.pid, i); }
     else if (d.k === 'cmd') {
-      if (!Array.isArray(d.c) || d.c.length > 5 || !d.c.every((v) => v === null || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= 140))) return; l.moved = Date.now();
+      if (!Array.isArray(d.c) || d.c.length > 5 || !d.c.every((v) => v === null || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= (d.c[0] === 'flag' ? DRAW_MAX : 140)))) return; l.moved = Date.now();
       if (d.c[0] === 'chat') { const t = Date.now(); l.talk = Math.min(4, (l.talk ?? 4) + (t - (l.talkAt || t)) / 1500); l.talkAt = t; if (l.talk < 1) return; l.talk--; d.c[1] = clean(String(d.c[1])); }
       this.sim.cmd(l.pid, d.c);
     }

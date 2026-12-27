@@ -84,7 +84,7 @@ test('the sea and its captains are still there after a restart', async () => {
 test('house servers are there from the start, and belong to nobody', async (t) => {
   const s = await start({ PORT: '0', DATA: ':memory:', QUIET: '1', LIMITS: '0' }); t.after(() => s.stop());
   const b = `http://127.0.0.1:${s.port}/api`, { seas } = await (await fetch(b + '/seas')).json(); assert.equal(seas.length, 3); assert.ok(seas.every((w) => w.open && w.max === 20 && w.host === 'everyone' && !w.mine));
-  const g = await (await fetch(b + '/guest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Anne', av: 31, skin: 2, build: 1, flag: 'dz' }) })).json(); assert.deepEqual([g.me.av, g.me.skin, g.me.build, g.me.flag], [31, 2, 1, 'dz']);
+  const g = await (await fetch(b + '/guest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Anne', av: 31, skin: 2, build: 1, flag: 'dz', draw: '1ABCD' }) })).json(); assert.deepEqual([g.me.av, g.me.skin, g.me.build, g.me.flag, g.me.draw], [31, 2, 1, 'dz', '1ABCD']);
   const bad = await (await fetch(b + '/guest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Bad', av: 999, skin: -1, build: 'x', flag: '../x' }) })).json(); assert.deepEqual([bad.me.av, bad.me.skin, bad.me.build, bad.me.flag], [0, 0, 0, '']);
   const r = await fetch(b + '/seas/OPEN01', { method: 'DELETE', headers: { authorization: 'Bearer ' + g.token } }); assert.equal(r.status, 403);
 });

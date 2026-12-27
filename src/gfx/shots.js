@@ -7,7 +7,7 @@ export class Studio {
   constructor(gl, env) { this.gl = gl; this.env = env; this.got = new Map(); this.todo = []; }
   // the picture for a key: "m:cannon" is a part, "a:1" is ammunition, "s:2:5" is ship class 2 in paint 5
   url(key) { const u = this.got.get(key); if (u === undefined) { this.got.set(key, ''); this.todo.push(key); } return u || ''; }
-  img(key, c = '') { const u = this.url(key); return `<img class="pc ${c}" data-pic="${key}" alt="" ${u ? `src="${u}"` : 'style="opacity:0"'}>`; }
+  img(key, c = '') { const u = this.url(key); return `<img class="ph ${c}" data-pic="${key}" alt="" ${u ? `src="${u}"` : 'style="opacity:0"'}>`; }
   tick() { // one a frame, and only when somebody is waiting for it
     const key = this.todo.shift(); if (!key) return; let u = ''; try { u = this.take(key); } catch (e) { console.warn('no picture for', key, e); } this.got.set(key, u); if (u) for (const i of document.querySelectorAll('img[data-pic]')) if (i.dataset.pic === key) { i.src = u; i.style.opacity = 1; }
   }
