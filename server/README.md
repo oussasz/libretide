@@ -41,7 +41,7 @@ People can now play at that address. If you serve the page from somewhere else, 
 ## Look after it
 
 - **Is it alive?** `GET /api/health` answers with the number of captains and open seas.
-- **Update.** `git pull`, then the same `docker compose` command. The server saves every sea before it stops; open pages reconnect by themselves within seconds.
+- **Update.** `git pull`, then the same `docker compose` command, or `LIBRETIDE_HOST=user@machine tools/deploy.sh` from your own computer (it expects the game in `/opt/libretide/app` and settings in `/opt/libretide/.env`). The server saves every sea before it stops; open pages reconnect by themselves within seconds.
 - **Back up.** `docker exec libretide node server/backup.js` writes a checked copy to `/data/backup`, one for each day of the week. Run it from cron every night, and copy that folder to another machine now and then.
 - **Go back to a copy.** Stop the container, put the copy in place of `harbour.db`, delete `harbour.db-wal` and `harbour.db-shm`, start it again.
 - **Size.** Sixty captains in three seas used about 15% of one core, 100 MB of memory and 16 KB a second each. Measure your own machine with `node tools/bots.mjs`.
