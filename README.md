@@ -63,6 +63,7 @@ The game runs the same rules in two places. On a server, `server/` keeps the wor
 | `src/sim.js` | All the rules of the sea: sailing, guns, AI, wars, trade, story |
 | `src/wire.js` | What travels between server and browser |
 | `src/net.js` | Local, direct and server sessions |
+| `src/start.js` | Sends phones to a "made for computers" page, everyone else to the game |
 | `src/main.js` | Start-up, input, game loop |
 | `src/home.js`, `src/harbour.js` | First screen; accounts and the server list |
 | `src/ui.js`, `src/chart.js`, `src/minimap.js`, `style.css` | HUD, port, workshop, chart, mini map |

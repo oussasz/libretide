@@ -5,4 +5,4 @@ export const SUPPORT = ''; // where people can send the team a coffee. Empty: no
 // Pages on these addresses talk to that server. Any other address (your own machine, your own host) talks to itself.
 const HOME = 'https://play.libretide.online';
 const SERVERS = { 'libretide.online': HOME, 'www.libretide.online': HOME, 'black-tide-eight.vercel.app': HOME };
-export const SERVER = SERVERS[location.hostname] ?? location.origin;
+const HERE = globalThis.location; export const SERVER = SERVERS[HERE?.hostname] ?? HERE?.origin;
