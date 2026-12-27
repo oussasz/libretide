@@ -13,6 +13,8 @@ Everyone is welcome: first pull request or thousandth, with an agent or by hand.
 
 **What you get.** With your first change, your picture and name appear in the game under "Make it yours", in the README, and on ships that sail the seas. It happens by itself, a few hours after your change lands.
 
+**With Claude or another agent.** [The README](README.md#build-with-your-claude) has three commands to start. Tell your agent to read [AGENTS.md](AGENTS.md) first: it says where everything is and what may not break.
+
 1. Look for an issue marked `good first issue`, or open one with your idea. Small fixes need no issue.
 2. Fork the repository, make a branch, change one thing.
 3. Run `npm test`, then play your change for a minute in the browser.

@@ -4,7 +4,7 @@
 
 # Libretide
 
-**A free pirate sea in your browser. Nobody owns it, so it can become whatever you imagine.**
+**One pirate game that everybody builds together. Bring your Claude.**
 
 [![Play now](https://img.shields.io/badge/Play_now-libretide.online-e2b25a?style=for-the-badge)](https://libretide.online)
 
@@ -13,7 +13,7 @@
 ![No build step](https://img.shields.io/badge/build_step-none-1b4152)
 ![No trackers](https://img.shields.io/badge/trackers-none-1b4152)
 
-[Play](https://libretide.online) · [What you can do](#what-you-can-do) · [Run it](#run-it-on-your-machine) · [Make it yours](#make-it-yours) · [Support](#support)
+[Build with your Claude](#build-with-your-claude) · [Play](https://libretide.online) · [What you can do](#what-you-can-do) · [Run it](#run-it-on-your-machine) · [Make it yours](#make-it-yours) · [Support](#support)
 
 </div>
 
@@ -28,6 +28,24 @@ The name joins *libre*, free, and *tide*. Pirates sailed to be free of kings and
 | ![Fish and a ray under clear water](assets/shots/reef.webp) | ![The first screen of the game](assets/shots/home.webp) |
 
 Every picture here was taken in the game.
+
+## Build with your Claude
+
+People everywhere are making games with Claude, each one alone. This is one game for all of us: the sea, the ships, the crew and the multiplayer are here already, so your idea starts from there. It was built with Claude Opus 5.6. Any other agent works too, and so do your own hands.
+
+```bash
+gh repo fork oussasz/libretide --clone && cd libretide
+npm install --prefix server
+claude "Read AGENTS.md, then add a Viking longship players can buy. Test it, show it to me, and open a pull request."
+```
+
+Change the last line to your own idea: a sea monster, a frozen map, a tavern, a mode nobody has played. Then:
+
+1. Play it with `npm start`, and send the pull request with a picture or a short clip.
+2. We play it and answer. When it works, it goes live at [libretide.online](https://libretide.online) for everyone.
+3. Your name and picture appear in the game, and ships at sea carry your name.
+
+No idea yet? Ask your Claude: *"Read AGENTS.md and play with the code. What would make this game more fun?"*
 
 ## What you can do
 

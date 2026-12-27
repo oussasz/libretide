@@ -10,7 +10,7 @@ services:
       TRUST_PROXY: '1' # a proxy on this machine tells us who is asking
       ORIGINS: ${ORIGINS:-}
       MAX_CAPTAINS: ${MAX_CAPTAINS:-200}
-      GITHUB_REPO: ${GITHUB_REPO:-oussasz/black-tide} # whose contributors are shown in the game
+      GITHUB_REPO: ${GITHUB_REPO:-oussasz/libretide} # whose contributors are shown in the game
       KOFI_TOKEN: ${KOFI_TOKEN:-} # a secret: it belongs in the .env file on the server, never here
       FUND_GOAL: ${FUND_GOAL:-}
       FUND_CURRENCY: ${FUND_CURRENCY:-USD}
