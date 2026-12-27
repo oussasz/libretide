@@ -1,6 +1,6 @@
 // Sound: positional effects, sea loops, layered music, and one voice at a time.
 import { clamp, damp, lerp } from './core.js';
-const SFX = ['bell', 'board', 'boom', 'cannon1', 'cannon2', 'coin', 'crash', 'hammer', 'hit', 'horn', 'kraken', 'loot', 'sail', 'serpent', 'sink', 'splash', 'thunder', 'whale', 'map_open', 'map_close', 'map_move', 'quill'], LOOPS = ['l_sea', 'l_storm', 'l_shore', 'l_mist'];
+const SFX = ['bell', 'board', 'boom', 'cannon1', 'cannon2', 'coin', 'crash', 'hammer', 'hit', 'horn', 'kraken', 'loot', 'sail', 'serpent', 'sink', 'splash', 'thunder', 'whale', 'map_open', 'map_close', 'map_move', 'quill', 'chain', 'haul'], LOOPS = ['l_sea', 'l_storm', 'l_shore', 'l_mist'];
 export class Audio2 {
   constructor(set) { this.set = set; this.buf = {}; this.loops = {}; this.mus = {}; this.now = 'menu'; this.next = {}; this.vq = []; this.ears = { x: 0, z: 0, h: 74 }; }
   start() { // needs a click first

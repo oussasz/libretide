@@ -1,7 +1,7 @@
 // Host and guest sessions. Both expose the same view to the renderer and the UI.
 import { World, lerp, lerpAngle, clamp, weather } from './core.js';
 import { Sim, STEP } from './sim.js';
-import { shipStats, stepShip, TOWER } from './data.js';
+import { shipStats, stepShip, clash, CLASSES, TOWER } from './data.js';
 import { encodeSnap, decodeSnap, welcome, captains, newsFor, PROTO } from './wire.js';
 
 const PREFIX = 'blacktide-v2-';
@@ -102,7 +102,7 @@ export class HostSession extends Session {
   persist() { this.saveT = 0; if (!this.closed) this.saveOk = store.put(this.sim.save(), 'host'); }
   update() {
     this.pump(); const a = clamp(this.acc / STEP, 0, 1); this.time = this.sim.t - STEP + this.acc; if (!this.me) this.me = this.sim.priv(this.p);
-    for (const s of this.sim.ships.values()) { const v = this.ships.get(s.id); if (!v) continue; const jump = Math.abs(s.x - s.px) + Math.abs(s.z - s.pz) > 12; v.x = jump ? s.x : lerp(s.px, s.x, a); v.z = jump ? s.z : lerp(s.pz, s.z, a); v.rot = lerpAngle(s.prot, s.rot, a); v.vx = s.vx; v.vz = s.vz; v.w = s.w; v.sail = s.sail; v.turn = s.turn; v.hull = s.hull / s.max; v.rig = s.rig; v.crew = s.crew; v.white = !!s.white; v.dead = !!s.dead; v.fixing = s.fixing; v.safe = s.safe > 0; v.vis = true; }
+    for (const s of this.sim.ships.values()) { const v = this.ships.get(s.id); if (!v) continue; const jump = Math.abs(s.x - s.px) + Math.abs(s.z - s.pz) > 12; v.x = jump ? s.x : lerp(s.px, s.x, a); v.z = jump ? s.z : lerp(s.pz, s.z, a); v.rot = lerpAngle(s.prot, s.rot, a); v.vx = s.vx; v.vz = s.vz; v.w = s.w; v.sail = s.sail; v.ank = s.ank; v.ch = s.ch; v.turn = s.turn; v.hull = s.hull / s.max; v.rig = s.rig; v.crew = s.crew; v.white = !!s.white; v.dead = !!s.dead; v.fixing = s.fixing; v.safe = s.safe > 0; v.vis = true; }
     for (const m of this.sim.mons.values()) { const v = this.mons.get(m.id); if (!v) continue; v.x = lerp(m.px, m.x, a); v.z = lerp(m.pz, m.z, a); v.rot = lerpAngle(m.prot, m.rot, a); v.st = m.st; v.hp = m.hp / m.max; v.vis = true; }
   }
   close() { this.persist(); this.closed = true; removeEventListener('pagehide', this.bye); clearTimeout(this.rt); for (const l of [...this.links.values()]) { try { l.send(JSON.stringify({ k: 'sv', g: this.sim.save() })); l.send('{"k":"end"}'); } catch { /* gone */ } } setTimeout(() => { this.bc?.close(); this.peer?.destroy(); }, 200); this.tick?.terminate(); clearInterval(this.iv); }
@@ -140,7 +140,7 @@ export class GuestSession extends Session {
   }
   snap(b) {
     this.heard = performance.now(); const s = decodeSnap(b), now = performance.now() / 1000, o = s.t - now; this.off = this.off === null || Math.abs(o - this.off) > 1 ? o : lerp(this.off, o, o > this.off ? 0.2 : 0.03); this.snapN = (this.snapN || 0) + 1;
-    for (const q of s.S) { const v = this.ships.get(q.id); if (!v) continue; q.t = s.t; v.buf.push(q); if (v.buf.length > 12) v.buf.shift(); v.seen = this.snapN; Object.assign(v, { sail: q.sail, turn: q.turn, hull: q.hull, rig: q.rig, crew: q.crew, white: q.white, dead: q.dead, fixing: q.fixing, safe: q.safe }); }
+    for (const q of s.S) { const v = this.ships.get(q.id); if (!v) continue; q.t = s.t; v.buf.push(q); if (v.buf.length > 12) v.buf.shift(); v.seen = this.snapN; Object.assign(v, { sail: q.sail, turn: q.turn, hull: q.hull, rig: q.rig, crew: q.crew, white: q.white, dead: q.dead, fixing: q.fixing, safe: q.safe, ank: q.ank }); }
     for (const q of s.M) { const v = this.mons.get(q.id); if (!v) continue; q.t = s.t; v.buf.push(q); if (v.buf.length > 12) v.buf.shift(); v.seen = this.snapN; v.st = q.st; v.hp = q.hp; }
     const P = this.pred, m = this.my, q = m && m.buf.at(-1);
     if (P && q && q.t === s.t) { const L = this.rtt * 0.5 + 0.03, x = q.x + q.vx * L, z = q.z + q.vz * L; const e = Math.hypot(x - P.x, z - P.z); if (e > 22 || P.cls !== m.cls) this.pred = null; else { const k = e > 6 ? 0.25 : 0.1; P.x = lerp(P.x, x, k); P.z = lerp(P.z, z, k); P.rot = lerpAngle(P.rot, q.rot + q.w * L, k); P.vx = lerp(P.vx, q.vx, 0.12); P.vz = lerp(P.vz, q.vz, 0.12); P.w = lerp(P.w, q.w, 0.1); } }
@@ -159,8 +159,9 @@ export class GuestSession extends Session {
     const m = this.my;
     if (m && this.me.helm && !this.me.auto && !m.dead && m.buf.length && m.st) {
       let P = this.pred; if (!P) { const q = m.buf.at(-1); P = this.pred = { cls: m.cls, x: q.x, z: q.z, rot: q.rot, vx: q.vx, vz: q.vz, w: q.w, rig: 1, slow: 1, px: q.x, pz: q.z, prot: q.rot }; }
-      P.rig = m.rig; P.fast = this.me.fast || 1; this.pacc += dt; const e = this.env(P.x, P.z); while (this.pacc >= STEP) { this.pacc -= STEP; P.px = P.x; P.pz = P.z; P.prot = P.rot; stepShip(P, { turn: this.input.turn || 0, sail: this.input.sail || 0 }, m.st, e, this.world, STEP); }
-      const a = this.pacc / STEP; m.x = lerp(P.px, P.x, a); m.z = lerp(P.pz, P.z, a); m.rot = lerpAngle(P.prot, P.rot, a); m.vx = P.vx; m.vz = P.vz; m.w = P.w; m.sail = this.input.sail || 0; m.turn = this.input.turn || 0; m.vis = true;
+      P.rig = m.rig; P.fast = this.me.fast || 1; this.pacc += dt; const e = this.env(P.x, P.z), L = [...this.ships.values()].filter((o) => o !== m && o.vis && !o.dead && o.cls !== TOWER && Math.abs(o.x - P.x) < 50 && Math.abs(o.z - P.z) < 50); // the same shove the server will feel
+      while (this.pacc >= STEP) { this.pacc -= STEP; P.px = P.x; P.pz = P.z; P.prot = P.rot; stepShip(P, { turn: this.input.turn || 0, sail: this.input.anc ? 0 : this.input.sail || 0, ank: this.input.anc }, m.st, e, this.world, STEP); for (const o of L) clash(P, { cls: o.cls, x: o.x, z: o.z, rot: o.rot, vx: o.vx || 0, vz: o.vz || 0, w: o.w || 0 }); }
+      const a = this.pacc / STEP; m.x = lerp(P.px, P.x, a); m.z = lerp(P.pz, P.z, a); m.rot = lerpAngle(P.prot, P.rot, a); m.vx = P.vx; m.vz = P.vz; m.w = P.w; m.sail = this.input.anc ? 0 : this.input.sail || 0; m.ch = P.ch; m.turn = this.input.turn || 0; m.vis = true;
     } else this.pred = null;
     if (now - this.inT > 45) { this.inT = now; this.link?.send(JSON.stringify({ k: 'in', i: this.input })); if (now - (this.pt || 0) > 2000) { this.pt = now; this.link?.send(JSON.stringify({ k: 'png', t: now })); } }
     if (now - this.heard > 12000) this.lost();

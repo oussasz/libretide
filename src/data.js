@@ -131,9 +131,11 @@ export function stepShip(s, inp, st, env, world, dt) {
   const sn = Math.sin(s.rot), cs = Math.cos(s.rot);
   let f = s.vx * sn + s.vz * cs, l = s.vx * cs - s.vz * sn;
   const wind = 0.86 + 0.24 * Math.cos(wrap(env.windA - s.rot)) * (0.6 + env.wind * 0.4);
-  let top = inp.sail < 0 ? -3.2 : st.speed * SAIL[inp.sail] * wind * (0.45 + 0.55 * s.rig) * (s.slow || 1) * (s.fast || 1);
+  let top = s.ch > 0.4 ? 0 : inp.sail < 0 ? -3.2 : st.speed * SAIL[inp.sail] * wind * (0.45 + 0.55 * s.rig) * (s.slow || 1) * (s.fast || 1);
   f += (top - f) * dt * (top > f ? 0.55 + ((s.fast || 1) - 1) * 1.2 : inp.sail < 0 ? 0.9 : inp.sail === 0 ? 0.55 : 0.6);
   l *= Math.exp(-1.9 * dt);
+  s.ch = clamp((s.ch || 0) + (inp.ank ? dt / 2.4 : -dt / 3.6), 0, 1); // the anchor: 1 is on the bottom, 0 is home
+  if (s.ch > 0.55) { const k = smooth(0.55, 1, s.ch); f *= Math.exp(-2.2 * k * dt); l *= Math.exp(-2.2 * k * dt); s.w += clamp(wrap(env.windA + Math.PI - s.rot), -1, 1) * 0.05 * k * dt; } // she swings slowly, bow to the wind
   const eff = 0.45 + 0.55 * clamp(Math.abs(f) / (st.speed * 0.45 + 0.1), 0, 1);
   const tw = -inp.turn * st.turn * eff + st.pull * clamp(f / 9, 0, 1);
   s.w += (tw - s.w) * dt * 3.6;
@@ -181,3 +183,29 @@ export const PRICES = { food: 2, water: 1, wood: 4, shot: 2 };
 export const SHIP_NAMES = ['Viper', 'Saint Lucy', 'Corsair', 'Audacity', 'Gypsy Rose', 'El Bahri', 'Red Fox', 'Black Rose', 'San Rafael', 'Thunderer', 'Fortune', 'Jackal', 'Clear Night', 'Baraka', 'Blackbird', 'Old Devil', 'Sultana', 'Cormorant', 'Fair Dawn', 'Falcon'];
 
 export const COLORS = ['#e0a63c', '#4fa3b8', '#c4503f', '#7fa650', '#b58ad0', '#e08d5a', '#e6e0d2', '#5f7fd0', '#d06f9a', '#8fd0a8', '#a8552f', '#d8d35a', '#6fc7d9', '#8c6fe0', '#e3a0a0', '#4d8a6a', '#c98bbf', '#9aa7b5', '#f0c890', '#b04a78']; // captains' colours: flags, names, charts
+
+// Two hulls in the same place. Each outline is tested against the other; the shove acts where they touch,
+// so a light ship is thrown aside by a heavy one, a blow at the bow or stern turns her, and sides grind.
+const heft = (c) => c.len * c.beam * (1 + c.g * 0.35);
+export function clash(a, b) {
+  const A = CLASSES[a.cls], B = CLASSES[b.cls], reach = (A.len + B.len) * 0.5, dx = a.x - b.x, dz = a.z - b.z; if (dx * dx + dz * dz > reach * reach) return null;
+  let W = 0, D = 0, px = 0, pz = 0, nx = 0, nz = 0;
+  for (let k = 0; k < 2; k++) {
+    const p = k ? b : a, P = k ? B : A, q = k ? a : b, Q = k ? A : B, ps = Math.sin(p.rot), pc = Math.cos(p.rot), qs = Math.sin(q.rot), qc = Math.cos(q.rot), sg = k ? -1 : 1;
+    for (let i = 0; i <= 14; i++) for (const o of [-1, 1]) {
+      const t = i / 14 - 0.5, lx = o * hullBeam(P, t), lz = t * P.len, x = p.x + pc * lx + ps * lz, z = p.z - ps * lx + pc * lz, ex = x - q.x, ez = z - q.z, u = qc * ex - qs * ez, v = qs * ex + qc * ez, f = v / Q.len; if (f <= -0.5 || f >= 0.5) continue;
+      const h = hullBeam(Q, f), side = h - Math.abs(u); if (side <= 0) continue; let mx = u < 0 ? -1 : 1, mz = (hullBeam(Q, f - 0.02) - hullBeam(Q, f + 0.02)) / (0.04 * Q.len), l = Math.hypot(mx, mz), d = side / l; mx /= l; mz /= l;
+      const back = v + Q.len * 0.5; if (back < d) { d = back; mx = 0; mz = -1; } // through the stern
+      W += d; D = Math.max(D, d); px += x * d; pz += z * d; nx += sg * (qc * mx + qs * mz) * d; nz += sg * (-qs * mx + qc * mz) * d;
+    }
+  }
+  if (!W) return null; px /= W; pz /= W; const n = Math.hypot(nx, nz); if (n < 1e-6) { const d = Math.hypot(dx, dz) || 1; nx = dx / d; nz = dz / d; } else { nx /= n; nz /= n; }
+  const ma = heft(A), mb = heft(B), ia = (ma * (A.len * A.len + A.beam * A.beam)) / 12, ib = (mb * (B.len * B.len + B.beam * B.beam)) / 12, ax = px - a.x, az = pz - a.z, bx = px - b.x, bz = pz - b.z, share = mb / (ma + mb), out = Math.min(D, 1.5) * 0.6;
+  a.x += nx * out * share; a.z += nz * out * share; b.x -= nx * out * (1 - share); b.z -= nz * out * (1 - share);
+  const rx = a.vx + a.w * az - b.vx - b.w * bz, rz = a.vz - a.w * ax - b.vz + b.w * bx, vn = rx * nx + rz * nz, tx = -nz, tz = nx, vt = rx * tx + rz * tz;
+  if (vn < 0) {
+    const arm = (x, z, p, q) => z * p - x * q, ca = arm(ax, az, nx, nz), cb = arm(bx, bz, nx, nz), j = (-1.15 * vn) / (1 / ma + 1 / mb + (ca * ca) / ia + (cb * cb) / ib), da = arm(ax, az, tx, tz), db = arm(bx, bz, tx, tz), g = clamp(-vt / (1 / ma + 1 / mb + (da * da) / ia + (db * db) / ib), -0.3 * j, 0.3 * j);
+    a.vx += (nx * j + tx * g) / ma; a.vz += (nz * j + tz * g) / ma; a.w = clamp(a.w + (ca * j + da * g) / ia, -1.4, 1.4); b.vx -= (nx * j + tx * g) / mb; b.vz -= (nz * j + tz * g) / mb; b.w = clamp(b.w - (cb * j + db * g) / ib, -1.4, 1.4);
+  }
+  return { x: px, z: pz, nx, nz, v: Math.max(0, -vn), vt: Math.abs(vt), share, fa: (ax * Math.sin(a.rot) + az * Math.cos(a.rot)) / A.len, fb: (bx * Math.sin(b.rot) + bz * Math.cos(b.rot)) / B.len };
+}

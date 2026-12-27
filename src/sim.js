@@ -1,6 +1,6 @@
 // The authoritative world. Runs in the host's browser (and in the node tests). No DOM, no Three.
 import { World, CAPITALS, WORLD_R, EDGE, clamp, damp, lerp, wrap, TAU, dist, weather, smooth, biomeAt, mulberry } from './core.js';
-import { FAC, CLASSES, TOWER, MODULES, slotCount, fits, slotPos, defaultFit, starterFit, shipStats, stepShip, hullBeam, goodsPrice, PRICES, SHIP_NAMES, YARD, PERKS, TUNES, TUNE_MAX, tuneCost, levelOf, levelAt, COLORS, STARTERS, SKIN_LVL, lookFrom } from './data.js';
+import { FAC, CLASSES, TOWER, MODULES, slotCount, fits, slotPos, defaultFit, starterFit, shipStats, stepShip, clash, hullBeam, goodsPrice, PRICES, SHIP_NAMES, YARD, PERKS, TUNES, TUNE_MAX, tuneCost, levelOf, levelAt, COLORS, STARTERS, SKIN_LVL, lookFrom } from './data.js';
 
 export const STEP = 1 / 30;
 export const VB = 60;
@@ -13,8 +13,7 @@ const WAVES_BY_TIER = [null, [[0], [0, 0], [1]], [[0, 0], [1, 0], [1, 1]], [[1, 
 const HIRE = [140, 320, 760, 1700, 0, 520, 3600];
 export const EVN = { hoard: ['The Golden Heron', 'The Sun Queen', 'Santa Fortuna', 'The Gilded Lion'], beast: ['Old Hunger', 'The Pale One', 'Grandmother', 'The Deep Bell'], race: ['The Gull Run', 'The Widow Mile', 'The Devil’s Bend', 'The Trade Wind Cup'], salvage: ['The Broken Fleet', 'A sunken treasury'], crown: ['The Drowned Crown'] };
 
-export function newWorld(name) {
-  const seed = (Math.random() * 2 ** 31) | 0;
+export function newWorld(name, seed = (Math.random() * 2 ** 31) | 0) {
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let code = ''; for (let i = 0; i < 6; i++) code += A[(Math.random() * A.length) | 0];
   return { v: 1, id: code, name, seed, t: 60, step: 0, cnt: 0, shards: {}, own: CAPITALS.map((c) => c.fac), fort: CAPITALS.map(() => 0), dep: {}, found: [0], players: {}, savedAt: Date.now() };
 }
@@ -91,7 +90,7 @@ export class Sim {
   }
   setInput(pid, i) {
     const p = this.players.get(pid); if (!p || !i) return; const n = (v, a, b) => clamp(+v || 0, a, b);
-    p.inp = { turn: n(i.turn, -1, 1), sail: Math.round(n(i.sail, -1, 3)), ax: n(i.ax, -4000, 4000), az: n(i.az, -4000, 4000), fire: i.fire ? 1 : 0, mort: i.mort ? 1 : 0, rep: i.rep ? 1 : 0, run: i.run ? 1 : 0 };
+    p.inp = { turn: n(i.turn, -1, 1), sail: Math.round(n(i.sail, -1, 3)), ax: n(i.ax, -4000, 4000), az: n(i.az, -4000, 4000), fire: i.fire ? 1 : 0, mort: i.mort ? 1 : 0, rep: i.rep ? 1 : 0, run: i.run ? 1 : 0, anc: i.anc ? 1 : 0 };
   }
 
   // ---------------------------------------------------------------- asking, coming alongside, sharing one ship
@@ -448,7 +447,7 @@ export class Sim {
       }
       return;
     }
-    const held = this.held(s); s.held = held ? 1 : 0; if (s.auto) { s.fast = 1; } else if (held) { s.turn = 0; s.sail = 0; s.vx *= 1 - dt * 1.6; s.vz *= 1 - dt * 1.6; s.fast = 1; } else { s.turn = h.inp.turn; s.sail = h.inp.sail; this.press(s, h.inp.run, dt); } s.ax = g.inp.ax; s.az = g.inp.az; const I = s.inv;
+    const held = this.held(s); s.held = held ? 1 : 0; if (s.auto) { s.fast = 1; } else if (held) { s.turn = 0; s.sail = 0; s.vx *= 1 - dt * 1.6; s.vz *= 1 - dt * 1.6; s.fast = 1; } else { s.turn = h.inp.turn; s.sail = h.inp.anc ? 0 : h.inp.sail; this.press(s, h.inp.run, dt); } { const k = h.inp.anc && !held && !s.auto ? 1 : 0; if (k !== (s.ank || 0)) { s.ank = k; this.emit({ k: 'anchor', x: s.x, z: s.z, id: s.id, on: k }); } } s.ax = g.inp.ax; s.az = g.inp.az; const I = s.inv;
     if (s.safe > 0) { s.safe -= dt; if (g.inp.fire) s.safe = 0; }
     if (g.inp.fire) this.fire(s, s.ax, s.az, g.ammo);
     if (g.inp.mort) this.mortar(s, s.ax, s.az);
@@ -576,13 +575,26 @@ export class Sim {
     for (const p of this.near(m.x, m.z, 350)) for (const q of p.r.quests) if (q.t === 'hunt' && q.mt === m.type) this.questDone(p, q);
     if (m.boss) this.bossDown(m.boss, m); this.warCheck();
   }
+  ram(m) { // a hull and a beast in the same place: both feel it, and most beasts think again
+    for (const s of this.ships.values()) {
+      if (s.dead || s.cls === TOWER) continue; const c = CLASSES[s.cls], dx = m.x - s.x, dz = m.z - s.z, R = [6.5, 2.4, 1.1, 4][m.type]; if (dx * dx + dz * dz > (c.len * 0.5 + R + 2) ** 2) continue;
+      const sn = Math.sin(s.rot), cs = Math.cos(s.rot), z = dx * sn + dz * cs, x = dx * cs - dz * sn, hz = c.len * 0.47 + R, hx = c.beam * 0.45 + R, e = (x / hx) ** 2 + (z / hz) ** 2; if (e >= 1) continue;
+      const q = x < 0 ? -1 : 1, out = Math.min(0.5, (1 - Math.sqrt(e)) * hx); m.x += cs * q * out; m.z -= sn * q * out; // slide off along her side
+      const v = Math.hypot(s.vx - Math.sin(m.rot) * 2, s.vz - Math.cos(m.rot) * 2); if (this.t < (m.bump || 0) || v < 3.5) continue; m.bump = this.t + 1.5;
+      const bow = z > c.len * 0.2, iron = bow && s.st.ram ? 3 : 1, slow = [0.35, 0.55, 0.88, 0.45][m.type]; s.vx *= slow; s.vz *= slow; s.w += (rnd() - 0.5) * [0.9, 0.7, 0.2, 0.8][m.type];
+      this.emit({ k: 'ram', x: m.x - cs * q * R * 0.6, z: m.z + sn * q * R * 0.6, s: s.id, id: m.id, t: m.type, v: Math.round(v) });
+      if (m.type) { m.flee = this.t + [0, 4, 9, 14][m.type]; m.fa = Math.atan2(m.x - s.x, m.z - s.z) + (rnd() - 0.5) * 0.6; m.st = 0; m.t = 0; m.cd = 3 + rnd() * 3; if (m.type === MON.shark && !m.war && (m.shy = (m.shy || 0) + 1) > 1) { m.life = Math.min(m.life || 99, 12); m.flee = this.t + 60; } }
+      this.damage(s, v * [1.1, 0.9, 0.25, 0.8][m.type] / iron, null); this.hurtMonster(m, v * (2.6 + c.g) * iron * (bow ? 1 : 0.45), s); if (!this.mons.has(m.id)) return true;
+    }
+  }
   stepMonster(m, dt) {
-    m.px = m.x; m.pz = m.z; m.prot = m.rot; m.t += dt; m.cd -= dt;
+    m.px = m.x; m.pz = m.z; m.prot = m.rot; m.t += dt; m.cd -= dt; if (this.ram(m)) return;
     let T = this.ships.get(m.tgt);
     if (!T || T.dead || dist(T, m) > 330) { T = null; m.tgt = 0; let b = m.type === MON.shark ? 90 : 230; for (const s of this.ships.values()) if (!s.dead && s.pid && !(s.safe > 0)) { const d = dist(s, m); if (d < b) { b = d; T = s; m.tgt = s.id; } } }
     if (m.life && !m.boss && (m.life -= dt) <= 0 && !T) { this.mons.delete(m.id); this.emit({ k: 'm-', id: m.id }); return; }
     let want = m.rot, sp = 3, tr = 1;
     if (m.type === MON.whale) { sp = m.st === 2 ? 8 : 3; tr = 0.4; if (m.st === 2 && m.t > 14) m.st = 0; if (m.cd < 0) { m.cd = 5 + rnd() * 6; m.wa = m.rot + (rnd() - 0.5) * 1.6; } want = m.wa ?? m.rot; }
+    else if (m.flee > this.t) { m.st = 0; want = m.fa; sp = [7, 15, 17][m.type]; tr = 2.6; }
     else if (!T) { m.st = 0; if (m.cd < 0) { m.cd = 5; m.wa = Math.atan2(m.hx - m.x, m.hz - m.z) + (rnd() - 0.5) * 2; } want = m.wa ?? m.rot; sp = 4; }
     else if (m.type === MON.kraken) {
       const d = dist(T, m); want = Math.atan2(T.x - m.x, T.z - m.z); m.st = d < 75 ? 1 : 0; sp = m.st ? (d > 24 ? 4.5 : 0) : 10; tr = 2;
@@ -594,7 +606,7 @@ export class Sim {
     } else { // serpent and shark: circle, then charge
       const d = dist(T, m), big = m.type === MON.serpent; tr = big ? 1.5 : 2.2;
       if (m.st !== 2) { m.st = 1; const R = big ? 52 : 26, a = Math.atan2(m.x - T.x, m.z - T.z) + 0.55; want = Math.atan2(T.x + Math.sin(a) * R - m.x, T.z + Math.cos(a) * R - m.z); sp = big ? 13 : 12; if (m.cd < 0 && d < R * 1.7) { m.st = 2; m.t = 0; m.hit = 0; this.emit({ k: 'charge', id: m.id, x: m.x, z: m.z }); } }
-      else { sp = big ? 19 : 17; if (m.t < 1.6 && d > 12) want = Math.atan2(T.x + T.vx * 0.5 - m.x, T.z + T.vz * 0.5 - m.z); else tr = 0.3; if (m.t > (big ? 4.2 : 3)) { m.st = 1; m.cd = 4 + rnd() * 3; } if (!m.hit) for (const s of this.ships.values()) if (!s.dead && dist(s, m) < (big ? 8 : 5) + CLASSES[s.cls].len * 0.22) { m.hit = 1; this.damage(s, big ? 46 : 18, null); s.w += (rnd() - 0.5) * 1.2; this.emit({ k: 'bite', x: m.x, z: m.z, s: s.id }); break; } }
+      else { sp = big ? 19 : 17; if (m.t < (big ? 2.6 : 2) && d > (big ? 7 : 5)) want = Math.atan2(T.x + T.vx * 0.5 - m.x, T.z + T.vz * 0.5 - m.z); else tr = 0.3; if (m.t > (big ? 4.2 : 3)) { m.st = 1; m.cd = 4 + rnd() * 3; } if (!m.hit) for (const s of this.ships.values()) if (!s.dead && dist(s, m) < (big ? 8 : 5) + CLASSES[s.cls].len * 0.22) { m.hit = 1; this.damage(s, big ? 46 : 18, null); s.w += (rnd() - 0.5) * 1.2; this.emit({ k: 'bite', x: m.x, z: m.z, s: s.id }); break; } }
     }
     // stay in the water
     const q = this.world.shore(m.x + Math.sin(want) * 20, m.z + Math.cos(want) * 20); if (q.d < 14 && q.o) { const a = Math.atan2(m.x - q.o.x, m.z - q.o.z); want = lerp(want, want + wrap(a - want), 0.8); tr = 3; }
@@ -902,7 +914,7 @@ export class Sim {
       if (hit > 5 && s.bump <= 0) { s.bump = 1.2; this.emit({ k: 'crash', x: s.x, z: s.z, s: s.id }); if (!s.ai) this.damage(s, (hit - 4) * 1.8, null); }
       if (s.ai && s.hull < s.max && this.t - (s.hurt || 0) > 25 && !s.white) s.hull = Math.min(s.max, s.hull + dt * 2);
     }
-    this.collide(dt); this.stepBalls(dt); for (const m of [...this.mons.values()]) this.stepMonster(m, dt);
+    this.collide(); this.stepBalls(dt); for (const m of [...this.mons.values()]) this.stepMonster(m, dt);
     for (const q of this.slams) if ((q.t -= dt) <= 0) for (const s of this.ships.values()) if (!s.dead && s.cls !== TOWER && dist(s, q) < q.r + CLASSES[s.cls].len * 0.18 && !s.auto) { this.damage(s, q.d, null); s.slow = 0.35; s.w += (rnd() - 0.5) * 0.8; this.emit({ k: 'bite', x: q.x, z: q.z, s: s.id }); }
     this.slams = this.slams.filter((q) => q.t > 0);
     for (const p of this.players.values()) this.stepAct(p, dt);
@@ -914,24 +926,17 @@ export class Sim {
       this.inc = (this.inc || 0) + 0.5; if (this.inc >= 60) { this.inc = 0; let g = 0; this.g.own.forEach((f, i) => { if (f === 0 && i) g += 5 + 3 * this.world.tier[i]; }); if (g) for (const p of this.players.values()) if (p.ship && !p.aboard && !p.ship.dead) { p.ship.inv.gold += g; this.toast(p.pid, 'income', { g }); } }
     }
   }
-  collide(dt) {
+  collide() {
     const L = [...this.ships.values()].filter((s) => !s.dead && s.cls !== TOWER);
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
-      const a = L[i], b = L[j]; if (a.tie === b.id || b.tie === a.id || (a.auto && b.auto)) continue; const A = CLASSES[a.cls], B = CLASSES[b.cls], R = (A.len + B.len) * 0.5; if (Math.abs(a.x - b.x) > R || Math.abs(a.z - b.z) > R || dist(a, b) > R) continue;
-      for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) {
-        const ax = a.x + Math.sin(a.rot) * A.len * 0.31 * u, az = a.z + Math.cos(a.rot) * A.len * 0.31 * u, bx = b.x + Math.sin(b.rot) * B.len * 0.31 * v, bz = b.z + Math.cos(b.rot) * B.len * 0.31 * v;
-        const dx = ax - bx, dz = az - bz, d = Math.hypot(dx, dz) || 0.01, m = (A.beam + B.beam) * 0.5; if (d >= m) continue;
-        const nx = dx / d, nz = dz / d, p = m - d, ma = A.hp / (A.hp + B.hp), rv = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
-        a.x += nx * p * (1 - ma) * 0.5; a.z += nz * p * (1 - ma) * 0.5; b.x -= nx * p * ma * 0.5; b.z -= nz * p * ma * 0.5;
-        if (rv < 0) { a.vx -= nx * rv * (1 - ma); a.vz -= nz * rv * (1 - ma); b.vx += nx * rv * ma; b.vz += nz * rv * ma; }
-        if (rv < -3 && a.bump <= 0 && b.bump <= 0) {
-          a.bump = b.bump = 1.4; const F = -rv * 2.3, ra = u === 1 && a.st.ram, rb = v === 1 && b.st.ram; this.emit({ k: 'crash', x: ax, z: az, s: a.id });
-          if (a.owner && (a.owner === b.pid || a.owner === b.owner) || (b.owner && b.owner === a.pid) || (this.root(a) && this.root(b) && !this.rivals(a, b))) continue;
-          this.damage(b, F * (ra ? 4.5 : 1) * (0.6 + ma), a); this.damage(a, F * (rb ? 4.5 : ra ? 0.1 : 1) * (1.6 - ma), b);
-        }
-      }
+      const a = L[i], b = L[j]; if (Math.abs(a.x - b.x) > 46 || Math.abs(a.z - b.z) > 46 || a.tie === b.id || b.tie === a.id || (a.auto && b.auto)) continue; const h = clash(a, b); if (!h) continue;
+      if (h.v < 2.2) { if (h.vt > 2 && this.t > (a.rub || 0) && this.t > (b.rub || 0)) { a.rub = b.rub = this.t + 0.6; this.emit({ k: 'scrape', x: h.x, z: h.z, s: a.id, o: b.id }); } continue; } // side to side: wood grinds, nobody is hurt
+      if (a.bump > 0 || b.bump > 0) continue; a.bump = b.bump = 1.2; this.emit({ k: 'crash', x: h.x, z: h.z, s: a.id, o: b.id, v: Math.round(h.v * 10) / 10 });
+      if (a.owner && (a.owner === b.pid || a.owner === b.owner) || (b.owner && b.owner === a.pid) || (this.root(a) && this.root(b) && !this.rivals(a, b))) continue;
+      const F = Math.min(95, h.v * h.v * 0.32 + h.v * 0.7), bow = (f) => f > 0.34, ra = bow(h.fa) && a.st.ram, rb = bow(h.fb) && b.st.ram, k = (own, other, mine, theirs) => (theirs ? 3.4 : mine ? 0.12 : 1) * (bow(own) && !bow(other) ? 0.55 : 1.15); // the bow is the strongest part of a ship
+      const da = F * 2 * h.share * k(h.fa, h.fb, ra, rb), db = F * 2 * (1 - h.share) * k(h.fb, h.fa, rb, ra); if (h.v > 7) for (const s of [a, b]) s.rig = Math.max(0.2, s.rig - (h.v - 6) * 0.012); // masts whip, lines part
+      this.damage(b, db, a); if (this.ships.has(a.id)) this.damage(a, da, b);
     }
-    void dt;
   }
 
   // What one player needs to know about themselves and their ship
