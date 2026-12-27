@@ -10,8 +10,8 @@ const PAY = [['kofi', 'Buy us a coffee', 'On Ko-fi, once or every month'], ['pay
 export const links = () => out(REPO, 'btn icn', logo('github'), 'Source code on GitHub') + out(TWITTER, 'btn icn', logo('x'), 'Follow us on X') + `<button class="sup" data-a="scr|help">${ico('purse')}Support us</button>`;
 export const share = (url, text, copy = true) => `<div class="shr">${SHARE.map(([k, n, f]) => out(f(url, text), 'btn icn', logo(k), `Share on ${n}`)).join('')}${copy ? `<button class="btn" data-a="copy|${esc(url)}">${logo('link')} Copy link</button>` : ''}</div>`;
 const mug = (m) => (m.pic ? `<img class="mug" src="${esc(`${SERVER}/api/face/${encodeURIComponent(m.n)}`)}" alt="" loading="lazy">` : `<i class="mug">${esc(m.n[0].toUpperCase())}</i>`);
-export const foot = (L) => `${L.length ? `<button class="mkr" data-a="scr|about"><span>${L.slice(0, 7).map(mug).join('')}<i class="mug you">+</i></span><em>${L.length > 1 ? `Built by ${L.length} people.` : 'One person started it.'} <b>Add your name</b></em></button>` : ''}<p class="ft"><button class="ln" data-a="scr|about">Make it yours</button><button class="ln" data-a="scr|keep">Privacy and credits</button><span>Version ${VERSION}</span></p>`;
-const wall = (L) => `<ul class="wall">${L.map((m) => `<li>${out(PROFILE + encodeURIComponent(m.n), '', `${mug(m)}<b>${esc(m.n)}</b><small>${m.c ? `${m.c} change${m.c > 1 ? 's' : ''}` : 'started it'}</small>`)}</li>`).join('')}<li><div><i class="mug you">+</i><b>You</b><small>your first change</small></div></li></ul>`;
+export const foot = (L) => `${L.length ? `<button class="mkr" data-a="scr|about"><span>${L.slice(0, 7).map(mug).join('')}${'<i class="mug you">+</i>'.repeat(Math.max(1, 4 - L.length))}</span><em>${L.length > 1 ? `Built by ${L.length} people.` : 'This crew has room for you.'} <b>Add your name</b></em></button>` : ''}<p class="ft"><button class="ln" data-a="scr|about">Make it yours</button><button class="ln" data-a="scr|keep">Privacy and credits</button><span>Version ${VERSION}</span></p>`;
+const wall = (L) => `<ul class="wall">${L.map((m) => `<li>${out(PROFILE + encodeURIComponent(m.n), '', `${mug(m)}<b>${esc(m.n)}</b><small>${m.c ? `${m.c} change${m.c > 1 ? 's' : ''}` : 'on the crew'}</small>`)}</li>`).join('')}<li><div><i class="mug you">+</i><b>You</b><small>your first change</small></div></li></ul>`;
 const back = '<div class="col"><button class="pri" data-a="home">Back</button></div></div>';
 const pic = (f, t) => `<figure><img src="assets/shots/${f}.webp" alt="" width="640" height="360" loading="lazy"><figcaption>${t}</figcaption></figure>`;
 
@@ -26,7 +26,7 @@ export function aboutHtml(L) {
   <p>${REPO ? out(REPO, 'btn', `${logo('github')} Start on GitHub`) : 'The code opens to everybody very soon. This page will carry the link.'}</p>${back}`;
 }
 const coins = (cls = 'btn') => PAY.filter(([k]) => SUPPORT[k]).map(([k, n, s], i) => out(SUPPORT[k], i ? 'btn' : cls, `${logo(k)} ${n}`, s)).join('');
-const bar = (p) => (p === null || p === undefined ? '' : `<div class="fund"><u><i style="width:${Math.round(p * 100)}%"></i></u><small>${p >= 1 ? 'This month is paid. Thank you!' : `${Math.round(p * 100)}% of this month\'s server`}</small></div>`);
+const bar = (p) => (p === null || p === undefined ? '' : `<div class="fund"><u><i style="width:${Math.round(p * 100)}%"></i></u><small>${p >= 1 ? 'This month is paid. Thank you!' : !p ? 'Be the first to help this month.' : `${Math.round(p * 100)}% of this month\'s server`}</small></div>`);
 const thanks = (L) => (L.length ? `<p class="thx">Thank you, ${L.slice(0, 40).map((n) => `<b>${esc(n)}</b>`).join(', ')}.</p>` : '');
 export const coin = () => coins('btn gold'); // the buttons alone, for the menu at sea. Nothing when there is nowhere to send a coin.
 export const fund = (H) => (coins() ? `<section class="fnd"><h3>Keep her afloat</h3>${bar(H.part)}<div class="shr">${coin()}</div>${thanks(H.friends.slice(0, 5))}</section>` : '');
