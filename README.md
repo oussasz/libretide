@@ -4,14 +4,14 @@ A free pirate sea in your browser. Make your own server under your own flag, let
 
 **Play: https://libretide.online**
 
-![The Libretide emblem: a ship sailing out of a broken chain](assets/i/logo.webp)
+![A turtle ship breathing fire on a pirate frigate](assets/i/card.jpg)
 
 The name joins *libre*, free, and *tide*. Pirates sailed to be free of kings and owners. This game belongs to whoever plays it: the code is open, anyone may run a server, and anyone may help build it.
 
 ## What you can do
 
 - **Open a server.** Give it a name, a real country's flag and room for up to 20 captains. Keep it public or share it with a code.
-- **Sail a real ship.** Wind, waves, storms, broadsides, boarding. Fit her out slot by slot, paint her, fly your country's colours.
+- **Sail a real ship.** Wind, waves, storms, broadsides, boarding. Fit her out slot by slot, paint her, and fly a flag you drew yourself.
 - **Fight for the map.** 23 ports, three powers, wars, races, treasure ships, monsters.
 - **Keep what you win.** Play as a guest, or make an account with a name and a password. No email is asked for.
 - **Play without a server.** "Play on this computer" runs the whole world in your own browser, and friends can join it directly.
@@ -22,9 +22,10 @@ The name joins *libre*, free, and *tide*. Pirates sailed to be free of kings and
 |---|---|
 | W / S | more or less sail (hold to repeat), X stops or sets full sail |
 | A / D | steer |
-| Mouse | aim, left button fires, right button fires the mortar; push it to the side of the screen to look around |
+| Mouse | aim, left button fires, right button fires the mortar or the rockets; push it to the side of the screen to look around |
 | Shift or Space | burst of speed |
 | V | next camera. Wheel zooms, Q looks behind |
+| Z | drop or raise the anchor |
 | E | act: dock, search a ruin, board, ask a friend to let you aboard |
 | B / G | invite a friend aboard / challenge them to a duel |
 | Y / N | answer a request |

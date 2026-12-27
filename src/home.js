@@ -1,5 +1,6 @@
 // The first screen: your captain and your ship in the middle, the open seas around them.
-import { NAME, REPO, SUPPORT } from './config.js';
+import { NAME } from './config.js';
+import { links, foot } from './about.js';
 import { STARTERS, SKIN_LVL, N_FACE, shipStats, levelOf, rankOf } from './data.js';
 import { flagSrc, FLAGS } from './flags.js';
 import { NEWS } from './news.js';
@@ -8,7 +9,7 @@ import { esc, face, ico } from './ui.js';
 import { flagUrl } from './banner.js';
 
 export function topBar(H) {
-  return `<header class="hm-top"><div class="brand"><img src="assets/i/logo.webp" alt=""><h1>${NAME}</h1></div><div class="tools">${SUPPORT ? `<a class="btn sup" href="${SUPPORT}" target="_blank" rel="noopener">${ico('fame')}Support our team</a>` : ''}${REPO ? `<a class="btn" href="${REPO}" target="_blank" rel="noopener">${ico('planks')}Source code</a>` : ''}<button data-a="guide">${ico('chart')}How to play</button><button data-a="scr|opts">${ico('hands')}Settings</button>${H.me?.account ? '' : '<button data-a="h|login">Log in</button>'}</div></header>`;
+  return `<header class="hm-top"><div class="brand"><img src="assets/i/logo.webp" alt=""><h1>${NAME}</h1></div><div class="tools">${links()}<button data-a="guide">${ico('chart')}How to play</button><button data-a="scr|opts">${ico('hands')}Settings</button>${H.me?.account ? '' : '<button data-a="h|login">Log in</button>'}</div></header>`;
 }
 function card(H, m) { // who you are
   const u = H.me, acc = u?.account, f = u?.fame || 0, l = levelOf(f);
@@ -26,7 +27,7 @@ function right(H) {
 }
 export function homeHtml(A, H) {
   const w = H.last(), n = H.online, at = n ? `<small>${n} at sea</small>` : '';
-  return `<div class="hm">${topBar(H)}<div class="hm-l">${card(H, A.meI)}<div class="col">${w ? `<button class="pri play" data-a="h|join|${w.id}">Continue<small>${esc(w.name)}</small></button><button data-a="h|quick">Quick play</button>` : `<button class="pri play" data-a="h|quick">Set sail${at}</button>`}<button data-a="h|go">Find a server${w ? at : ''}</button><button data-a="h|make">Create a server</button><button data-a="scr|join">Join with a code</button><button data-a="scr|alone">Play on this computer</button></div><p class="err" role="alert">${esc(A.err || H.err)}</p><p class="say">Nobody owns the sea. ${NAME} is free, and open to everyone who wants to build it.</p></div>${yard(H, A.meI)}${right(H)}</div>`;
+  return `<div class="hm">${topBar(H)}<div class="hm-l">${card(H, A.meI)}<div class="col">${w ? `<button class="pri play" data-a="h|join|${w.id}">Continue<small>${esc(w.name)}</small></button><button data-a="h|quick">Quick play</button>` : `<button class="pri play" data-a="h|quick">Set sail${at}</button>`}<button data-a="h|go">Find a server${w ? at : ''}</button><button data-a="h|make">Create a server</button><button data-a="scr|join">Join with a code</button><button data-a="scr|alone">Play on this computer</button></div><p class="err" role="alert">${esc(A.err || H.err)}</p><p class="say">Nobody owns the sea. ${NAME} is free, and open to everyone who wants to build it.</p>${foot()}</div>${yard(H, A.meI)}${right(H)}</div>`;
 }
 export function facesHtml(m, colours, flags) {
   return `<div class="fcs"><h2>Your captain</h2><p class="sub">This is who your friends see on the list, and who stands at your wheel.</p><div class="fg">${Array.from({ length: N_FACE }, (_, i) => `<button data-a="h|face|${i}" class="${m.av === i ? 'on' : ''}" aria-label="Portrait ${i + 1}" aria-pressed="${m.av === i}"><img src="assets/a/${i}.webp" alt="" loading="lazy"></button>`).join('')}</div><div class="two2"><div class="f"><span>Your colour</span>${colours}</div><div class="f"><span>Your country, shown beside your name</span>${flags}</div></div><div class="col"><button data-a="h|draw">Draw the flag on your mast</button><button class="pri" data-a="h|out">Done</button></div></div>`;

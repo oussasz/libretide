@@ -10,6 +10,7 @@ import { Audio2 } from './audio.js';
 import { UI, COLORS, esc } from './ui.js';
 import { Harbour, why } from './harbour.js';
 import { NAME } from './config.js';
+import { aboutHtml } from './about.js';
 import { homeHtml } from './home.js';
 import { N_FACE } from './data.js';
 import { TOAST, EVT, FACN, MOD, BIO, cap } from './text.js';
@@ -44,8 +45,9 @@ class App {
     else if (this.scr === 'alone') h = `<p class="sub">A sea on this computer. Play it alone, or give a friend its code: it is open while you are in it.</p>${me}<div class="col">${L[0] ? `<button class="pri" data-a="go">Continue <small>${esc(L[0].name)}</small></button><button data-a="new">New voyage</button>` : '<button class="pri" data-a="new">Set sail</button>'}${L.length > 1 ? '<button data-a="scr|worlds">All voyages</button>' : ''}<button data-a="home">Back</button></div>`;
     else if (this.scr === 'worlds') h = `<div class="list">${L.map((w) => `<div class="row"><div class="tx"><b>${esc(w.name)}</b><span>${w.n > 1 ? `${w.n} captains, ` : ''}${where(w)}, ${this.ago(w.at)}</span></div><div class="bs"><button data-a="go|${w.id}">Sail</button><button data-a="del|${w.id}">${this.sure === w.id ? 'Delete for good?' : 'Delete'}</button></div></div>`).join('') || '<p class="dim">No voyages yet.</p>'}</div><div class="col"><button data-a="scr|alone">Back</button></div>`;
     else if (this.scr === 'opts') h = `${this.ui.settings()}${this.ui.keys()}<div class="col" style="margin-top:18px"><button data-a="home">Back</button></div>`;
+    else if (this.scr === 'about') h = aboutHtml((k) => this.ui.shot(k));
     else h = homeHtml(this, H);
-    const wide = this.scr === 'seas' && !this.busy, front = this.scr === 'home' && !this.busy; t.className = front ? 'front' : wide ? 'wide' : this.scr === 'form' && !this.busy ? 'form' : ''; this.ui.root.classList.toggle('front', front); if (front) { t.innerHTML = h; return; } t.innerHTML = `<div>${wide || t.className ? '' : `<h1>${NAME}</h1>`}${h}${t.className ? '' : `<p class="err" role="alert">${this.err}</p>`}${matchMedia('(hover: none) and (pointer: coarse)').matches ? '<p class="dim">You need a keyboard and a mouse to play.</p>' : ''}</div>`; if (wide) { H.th = H.sh = ''; H.fill(); }
+    const wide = this.scr === 'seas' && !this.busy, front = this.scr === 'home' && !this.busy; t.className = front ? 'front' : wide ? 'wide' : (this.scr === 'form' || this.scr === 'about') && !this.busy ? 'form' : ''; this.ui.root.classList.toggle('front', front); if (front) { t.innerHTML = h; return; } t.innerHTML = `<div>${wide || t.className ? '' : `<h1>${NAME}</h1>`}${h}${t.className ? '' : `<p class="err" role="alert">${this.err}</p>`}${matchMedia('(hover: none) and (pointer: coarse)').matches ? '<p class="dim">You need a keyboard and a mouse to play.</p>' : ''}</div>`; if (wide) { H.th = H.sh = ''; H.fill(); }
   }
   ago(t) { const m = (Date.now() - t) / 6e4; return m < 2 ? 'just now' : m < 60 ? `${m | 0} min ago` : m < 1440 ? `${(m / 60) | 0} h ago` : `${(m / 1440) | 0} days ago`; }
   async menuDo(n, a) {
