@@ -1,20 +1,43 @@
+<div align="center">
+
+<img src="assets/i/logo.webp" width="140" alt="The Libretide emblem">
+
 # Libretide
 
-A free pirate sea in your browser. Make your own server under your own flag, let up to twenty captains in, and take the borders of the sea together, or from each other.
+**A free pirate sea in your browser. Nobody owns it, so it can become whatever you imagine.**
 
-**Play: https://libretide.online**
+[![Play now](https://img.shields.io/badge/Play_now-libretide.online-e2b25a?style=for-the-badge)](https://libretide.online)
 
-![A turtle ship breathing fire on a pirate frigate](assets/i/card.jpg)
+[![Licence: AGPL v3](https://img.shields.io/badge/licence-AGPL--3.0-1b4152)](LICENSE)
+[![Pull requests welcome](https://img.shields.io/badge/pull_requests-welcome-3f7d58)](CONTRIBUTING.md)
+![No build step](https://img.shields.io/badge/build_step-none-1b4152)
+![No trackers](https://img.shields.io/badge/trackers-none-1b4152)
 
-The name joins *libre*, free, and *tide*. Pirates sailed to be free of kings and owners. This game belongs to whoever plays it: the code is open, anyone may run a server, and anyone may help build it.
+[Play](https://libretide.online) · [What you can do](#what-you-can-do) · [Run it](#run-it-on-your-machine) · [Make it yours](#make-it-yours) · [Support](#support)
+
+</div>
+
+![A turtle ship breathes fire on a frigate](assets/shots/dragon.webp)
+
+The name joins *libre*, free, and *tide*. Pirates sailed to be free of kings and owners. This game belongs to whoever plays it: the code is open, anyone may run a server, and anyone may change what the game is.
+
+| | |
+|---|---|
+| ![Two ships side by side with guns firing](assets/shots/battle.webp) | ![A sea serpent rises beside a galleon](assets/shots/storm.webp) |
+| ![The crew at work on deck](assets/shots/deck.webp) | ![A ship moored at an island harbour](assets/shots/port.webp) |
+| ![Fish and a ray under clear water](assets/shots/reef.webp) | ![The first screen of the game](assets/shots/home.webp) |
+
+Every picture here was taken in the game.
 
 ## What you can do
 
+- **Play alone.** The whole story in your own browser. Esc stops the sea. Let friends in later if you like.
 - **Open a server.** Give it a name, a real country's flag and room for up to 20 captains. Keep it public or share it with a code.
 - **Sail a real ship.** Wind, waves, storms, broadsides, boarding. Fit her out slot by slot, paint her, and fly a flag you drew yourself.
 - **Fight for the map.** 23 ports, three powers, wars, races, treasure ships, monsters.
 - **Keep what you win.** Play as a guest, or make an account with a name and a password. No email is asked for.
-- **Play without a server.** "Play on this computer" runs the whole world in your own browser, and friends can join it directly.
+
+It needs a computer with a keyboard and a mouse. Phones get a page that says so.
 
 ## Controls
 
@@ -55,7 +78,7 @@ See [server/README.md](server/README.md). It is one small container: sixty capta
 
 ## How it is built
 
-The game runs the same rules in two places. On a server, `server/` keeps the world and every browser only sends what its captain wants to do. In "Play on this computer", the browser of whoever opened the world does the same job.
+The game runs the same rules in two places. On a server, `server/` keeps the world and every browser only sends what its captain wants to do. When you play alone, or open your own sea to friends, the browser of whoever opened the world does the same job.
 
 | Path | What is in it |
 |---|---|
@@ -67,19 +90,42 @@ The game runs the same rules in two places. On a server, `server/` keeps the wor
 | `src/start.js` | Sends phones to a "made for computers" page, everyone else to the game |
 | `src/main.js` | Start-up, input, game loop |
 | `src/home.js`, `src/harbour.js` | First screen; accounts and the server list |
+| `src/about.js`, `src/config.js` | Make it yours, support, sharing; every outside link of the game |
 | `src/ui.js`, `src/chart.js`, `src/minimap.js`, `style.css` | HUD, port, workshop, chart, mini map |
 | `src/text.js`, `src/news.js` | Every line of dialogue and message; the news on the first screen |
 | `src/gfx/` | Three.js: sea, ships, crew, islands, effects |
-| `server/` | Accounts, server list, rooms, saves |
+| `server/` | Accounts, server list, rooms, saves, the list of contributors |
 | `lab.html` | A scene for looking at graphics without playing |
 | `tools/bots.mjs` | Fills servers with captains, to measure load |
 | `test/` | Tests, including the ones that guard the project's rules |
 
-## Help build it
+## Make it yours
 
-You do not need to ask first for small things. Read [CONTRIBUTING.md](CONTRIBUTING.md), then open a pull request. Working with Claude, Copilot, Cursor or another agent is welcome: they read [AGENTS.md](AGENTS.md), and so should you.
+There is no list of allowed ideas. A ship, a weapon or a beast is a fine start, but so is a whole new game on the same sea. None of these exist yet:
 
-No code? Sail and tell us what felt wrong, draw a chart, write a story line, or tell a friend.
+- **New ways to play:** two fleets and one winner, a league of races, a hunt in the fog, a game with no fighting at all.
+- **Life off the ship:** step ashore, walk the island, cross swords, open a tavern.
+- **New maps:** a frozen sea, a river through the jungle, a city on the water, a whole other world.
+- **Whatever nobody has thought of.** If it would be fun, it can be here.
+
+Small things need no question first. For big ones, open an issue so others can join you. Then read [CONTRIBUTING.md](CONTRIBUTING.md) and send a pull request. Working with Claude, Copilot, Cursor or another agent is welcome: they read [AGENTS.md](AGENTS.md), and so should you.
+
+No code? Draw a chart, write a story line, record a sound, test a server with friends, or tell us what felt wrong.
+
+### The people who build it
+
+[![Everybody who built Libretide](https://play.libretide.online/api/makers.svg)](https://libretide.online)
+
+The list fills itself from GitHub. With your first change your picture appears here and inside the game, and ships in the game begin to carry your name.
+
+## Support
+
+The game has no ads and nothing to buy. What helps:
+
+- **Bring a friend.** Send them https://libretide.online. An empty sea is a sad sea.
+- **Star the project**, so others find it.
+- **Build something**, however small.
+- **A coin for the server**, when the button in the game is there. It pays for the game server first, then for a bigger one.
 
 ## Licence
 

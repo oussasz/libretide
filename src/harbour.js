@@ -31,7 +31,7 @@ export class Harbour {
   constructor(app) {
     this.app = app; this.box = app.meI.tmp ? sessionStorage : localStorage; this.token = this.box.getItem('lt.token') || ''; this.me = null;
     this.seas = []; this.favs = new Set(); this.seen = []; this.tab = 'all'; this.q = ''; this.sort = 'players'; this.dir = -1; this.full = read('lt.full', 0); this.empty = read('lt.empty', 0); this.sel = '';
-    this.state = 'new'; this.err = ''; this.ping = 0; this.online = 0;
+    this.state = 'new'; this.err = ''; this.ping = 0; this.online = 0; this.makers = read('lt.makers', []);
   }
   keep(t) { this.token = t || ''; if (t) this.box.setItem('lt.token', t); else this.box.removeItem('lt.token'); }
   async api(m, p, b) {
@@ -48,7 +48,7 @@ export class Harbour {
 
   // ------------------------------------------------------------ who you are
   async start() { // one quiet look at the server when the game opens
-    if (this.token) try { this.take(await this.api('GET', '/me')); } catch { /* shown when it matters */ } await this.load(); this.redraw(); try { this.tops = (await this.api('GET', '/top')).top; this.redraw(); } catch { /* not today */ }
+    if (this.token) try { this.take(await this.api('GET', '/me')); } catch { /* shown when it matters */ } await this.load(); this.redraw(); try { this.makers = (await this.api('GET', '/makers')).makers; write('lt.makers', this.makers); } catch { /* the last list */ } try { this.tops = (await this.api('GET', '/top')).top; this.redraw(); } catch { /* not today */ }
   }
   async someone() { // everybody can play. A guest becomes an account later without losing anything.
     const m = this.app.info(), v = { name: m.name }; for (const k of LOOK) v[k] = m[k];
@@ -109,7 +109,7 @@ export class Harbour {
   }
   seasHtml() {
     const bar = `<div class="srch"><input id="hq" type="search" placeholder="Name, owner or country" aria-label="Search servers" value="${esc(this.q)}"><label><input type="checkbox" id="hfull" ${this.full ? 'checked' : ''}>Hide full</label><label><input type="checkbox" id="hempty" ${this.empty ? 'checked' : ''}>Hide empty</label><span></span><button data-a="h|quick">Quick play</button><button class="pri" data-a="h|make">Create a server</button></div>`;
-    const body = this.state === 'down' ? '<p class="none">The server does not answer right now.</p><div class="none"><button data-a="h|again">Try again</button> <button data-a="scr|alone">Play on this computer</button></div>' : `<nav>${TABS.map(([k, n]) => `<button data-a="h|tab|${k}" class="${this.tab === k ? 'on' : ''}">${n}</button>`).join('')}</nav>${bar}<p class="err" role="alert">${esc(this.err)}</p><div class="split"><div class="tb" id="htb"></div><aside id="hside"></aside></div>`;
+    const body = this.state === 'down' ? '<p class="none">The server does not answer right now.</p><div class="none"><button data-a="h|again">Try again</button> <button data-a="scr|alone">Play alone</button></div>' : `<nav>${TABS.map(([k, n]) => `<button data-a="h|tab|${k}" class="${this.tab === k ? 'on' : ''}">${n}</button>`).join('')}</nav>${bar}<p class="err" role="alert">${esc(this.err)}</p><div class="split"><div class="tb" id="htb"></div><aside id="hside"></aside></div>`;
     return `<div class="hb"><div class="top"><button data-a="home">Back</button><h2>Servers</h2><span class="st">${this.stat()}</span>${this.chip()}</div>${body}</div>`;
   }
   stat() { return this.state === 'new' ? 'Asking the harbour...' : this.state === 'down' ? '' : `${s1(this.online, 'captain')} at sea, ${Math.round(this.ping)} ms away`; }

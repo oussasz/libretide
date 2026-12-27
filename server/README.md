@@ -35,6 +35,7 @@ People can now play at that address. If you serve the page from somewhere else, 
 | `MAX_PER_IP` | `12` | captains from one address |
 | `MAX_SEAS` | `3` | servers one account may own |
 | `IDLE_MS` | 20 minutes | a captain who touches nothing for this long is sent to port. A sea nobody sails is saved and put to sleep after 20 seconds |
+| `GITHUB_REPO` | none (`oussasz/black-tide` in the compose file) | `owner/name`. The server reads that project's contributors from GitHub every three hours and shows them in the game. Players' browsers never talk to GitHub |
 | `HOUSE` | on | `0` leaves out the three seas that belong to everyone |
 | `LIMITS` | on | `0` turns the rate limits off, for tests only |
 

@@ -222,7 +222,7 @@ export class Sim {
   // ---------------------------------------------------------------- entities
   makeShip(o) {
     const c = CLASSES[o.cls], fit = o.fit || (o.cls === TOWER ? [] : defaultFit(o.cls, rnd, o.style || 0));
-    const s = { id: this.id(), up: o.up || null, skin: o.skin || 0, draw: o.draw || '', av: o.av, stam: 1, fast: 1, cls: o.cls, fac: o.fac, name: o.name || pick(SHIP_NAMES), color: o.color ?? -1, x: o.x, z: o.z, rot: o.rot ?? rnd() * TAU, vx: 0, vz: 0, w: 0, turn: 0, sail: 0,
+    const s = { id: this.id(), up: o.up || null, skin: o.skin || 0, draw: o.draw || '', av: o.av, stam: 1, fast: 1, cls: o.cls, fac: o.fac, name: o.name || (this.makers?.length && o.fac && rnd() < 0.2 ? pick(this.makers) : pick(SHIP_NAMES)), color: o.color ?? -1, x: o.x, z: o.z, rot: o.rot ?? rnd() * TAU, vx: 0, vz: 0, w: 0, turn: 0, sail: 0,
       max: Math.round(c.hp * (o.hpk || 1)), rig: 1, crew: Math.round(c.crew * 0.75), fit, broken: o.broken || [], rl: [0, 0, 0, 0], ml: 0, ax: 0, az: 0, dead: 0, boss: o.boss || '', slow: 1, tier: o.tier || 0, bump: 0 };
     s.px = s.x; s.pz = s.z; s.prot = s.rot; s.st = this.stats(s); if (o.up) s.max = Math.round(c.hp * s.st.hp); s.hull = s.max;
     this.ships.set(s.id, s); this.meta(s); return s;

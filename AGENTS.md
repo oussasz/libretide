@@ -52,4 +52,6 @@ Open an issue before you change: the licence, `AGENTS.md`, accounts and password
 | add a ship, a part or a coat of paint | append it in `src/data.js` and `src/text.js`, build it in `src/gfx/odd.js`; its shop picture is taken from the model by `src/gfx/shots.js` |
 | change where people walk on deck | `src/gfx/deck.js`: everything solid on deck must be in its map |
 | change flags captains draw | `src/banner.js`: append only, saved flags hold positions |
+| add a new mode, a new map, or something that is not here yet | go ahead: open an issue, build it in its own file where you can, and keep the rules above |
+| change support, sharing, or any outside link | `src/config.js`, `src/about.js`; icons in `src/logos.js` |
 | change the first screen or server list | `src/home.js`, `src/harbour.js` |

@@ -3,7 +3,17 @@ export const NAME = 'Libretide';
 export const REPO = ''; // the public address of the source. Empty: no link is shown.
 export const TWITTER = ''; // the team's page on X. Empty: no link is shown.
 export const VERSION = '1.0';
-export const SUPPORT = ''; // where people can send the team a coffee. Empty: no button is shown.
+export const SUPPORT = { kofi: '', githubsponsors: '', opencollective: '' }; // where people can send the team a coffee. An empty one is not shown.
+export const SITE = 'https://libretide.online/'; // what people share
+export const PROFILE = 'https://github.com/'; // + a contributor's name
+// Links that open somebody's own app with a text ready to send. u: address, t: text.
+const e = encodeURIComponent; export const SHARE = [
+  ['whatsapp', 'WhatsApp', (u, t) => `https://wa.me/?text=${e(`${t} ${u}`)}`],
+  ['x', 'X', (u, t) => `https://x.com/intent/post?text=${e(t)}&url=${e(u)}`],
+  ['telegram', 'Telegram', (u, t) => `https://t.me/share/url?url=${e(u)}&text=${e(t)}`],
+  ['facebook', 'Facebook', (u) => `https://www.facebook.com/sharer/sharer.php?u=${e(u)}`],
+  ['reddit', 'Reddit', (u, t) => `https://www.reddit.com/submit?url=${e(u)}&title=${e(t)}`],
+];
 // Pages on these addresses talk to that server. Any other address (your own machine, your own host) talks to itself.
 const HOME = 'https://play.libretide.online';
 const SERVERS = { 'libretide.online': HOME, 'www.libretide.online': HOME, 'black-tide-eight.vercel.app': HOME };

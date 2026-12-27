@@ -9,6 +9,7 @@ import { FLAGS } from '../src/flags.js';
 import { PROTO } from '../src/wire.js';
 import { lookFrom } from '../src/data.js';
 import { Db, code } from './db.js';
+import { Makers } from './makers.js';
 import { Room, metaOf } from './room.js';
 import { rude, tidy } from './words.js';
 
@@ -23,6 +24,7 @@ export function start(env = process.env) {
   };
   if (cfg.data !== ':memory:') mkdirSync(cfg.data, { recursive: true });
   const db = new Db(cfg.data === ':memory:' ? ':memory:' : join(cfg.data, 'harbour.db')), rooms = new Map(), log = (...a) => { if (env.QUIET !== '1') console.log(new Date().toISOString(), ...a); };
+  const makers = new Makers(env.GITHUB_REPO, log); makers.read(); setInterval(() => makers.read(), 3 * 36e5).unref();
   // Servers that belong to everyone, so the list is never empty.
   if (env.HOUSE !== '0') for (const [id, name, about] of HOUSE) if (!db.row(id)) { const g = newWorld(name); g.id = id; db.make({ id, name, flag: 'un', about, owner: null, open: 1, max: 20, meta: metaOf(g) }, g); }
 
@@ -34,7 +36,7 @@ export function start(env = process.env) {
   const online = () => { let n = 0; for (const r of rooms.values()) n += r.n; return n; };
 
   // ---------------------------------------------------------------- seas
-  const open = (id) => { let r = rooms.get(id); if (r) return r; const w = db.row(id); if (!w) return null; r = new Room(db, w, db.load(id), cfg); rooms.set(id, r); return r; };
+  const open = (id) => { let r = rooms.get(id); if (r) return r; const w = db.row(id); if (!w) return null; r = new Room(db, w, db.load(id), cfg); r.sim.makers = makers.names; rooms.set(id, r); return r; };
   const shut = (r, why) => { try { r.close(why); } catch (e) { log('could not save', r.id, e); } rooms.delete(r.id); };
   const view = (w, me) => { const r = rooms.get(w.id), m = r ? r.live() : { n: 0, on: [], ev: null, war: null, ...JSON.parse(w.meta) }; return { id: w.id, name: w.name, flag: w.flag, about: w.about, host: w.host || (w.owner ? '' : 'everyone'), open: !!w.open, max: w.max, created: w.created, active: r?.n ? Date.now() : w.active, season: w.season, mine: !!me && w.owner === me, players: m.n && r ? m.n : 0, known: r ? Object.keys(r.g.players).length : m.n, on: r ? m.on : [], step: m.step, own: m.own, seed: m.seed, t: m.t, top: m.top, ev: m.ev || null, war: m.war ?? null }; };
   const fields = (b, part) => { // what an owner may write on the board
@@ -67,6 +69,7 @@ export function start(env = process.env) {
     'POST /login': async ({ b, ip }) => { const name = tidy(b.name, 18); often('l' + ip, 15, 600); often('n' + name.toLowerCase(), 10, 600); const u = await db.login(name, String(b.pass || '').slice(0, 100)); if (!u) throw { s: 403, m: 'Wrong name or password.' }; return { token: db.token(u.id), me: pub(u), ...db.mine(u.id) }; },
     'POST /recover': async ({ b, ip }) => { often('l' + ip, 15, 600); const name = tidy(b.name, 18); often('n' + name.toLowerCase(), 10, 600); const r = await db.recover(name, String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20), pass(b.pass)); if (!r) throw { s: 403, m: 'Wrong name or recovery code.' }; return { token: db.token(r.u.id), me: pub(r.u), recovery: r.r, ...db.mine(r.u.id) }; },
     'POST /logout': ({ t }) => { if (t) db.logout(t); return { ok: 1 }; },
+    'GET /makers': () => ({ makers: makers.list.map((m) => ({ ...m, pic: makers.faces.has(m.n) })) }),
     'GET /top': () => ({ top: db.top() }),
     'GET /seas': ({ u }) => ({ seas: db.list(u?.id).map((w) => { const v = view(w, u?.id); v.on = v.on.slice(0, 20).map(({ n, fl, av, c, f }) => ({ n, fl, av, c, f })); return v; }), captains: online(), room: cfg.captains, ...(u ? db.mine(u.id) : { fav: [], seen: [] }) }),
     'POST /seas': ({ u, b, ip }) => { need(u, 1); often('w' + ip, 10, 3600); if (db.owned(u.id) >= cfg.perOwner) throw { s: 400, m: `You can keep ${cfg.perOwner} servers. Delete one to open another.` }; const v = fields(b), g = newWorld(v.name); while (db.row(g.id)) g.id = code(6); db.make({ ...v, id: g.id, owner: u.id, meta: metaOf(g) }, g); log('new sea', g.id); return { sea: view(db.row(g.id), u.id) }; },
@@ -96,6 +99,8 @@ export function start(env = process.env) {
   const server = createServer(async (q, s) => {
     let path; try { path = decodeURIComponent(new URL(q.url, 'http://x').pathname); } catch { s.writeHead(400); return s.end(); }
     if (!path.startsWith('/api/')) { if (q.method !== 'GET' && q.method !== 'HEAD') { s.writeHead(405); return s.end(); } return file(q, s, path); }
+    const pic = path === '/api/makers.svg' ? { type: 'image/svg+xml', data: makers.svg() } : path.startsWith('/api/face/') && makers.faces.get(path.slice(10));
+    if (pic && (q.method === 'GET' || q.method === 'HEAD')) { s.writeHead(200, { 'content-type': pic.type, 'cache-control': 'public, max-age=21600', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; img-src data:; sandbox" }); return s.end(q.method === 'HEAD' ? undefined : pic.data); }
     const h = { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', vary: 'origin' }, send = (c, v) => { s.writeHead(c, h); s.end(JSON.stringify(v)); };
     if (!okOrigin(q)) return send(403, { error: 'Not from there.' }); if (q.headers.origin) { h['access-control-allow-origin'] = q.headers.origin; h['access-control-allow-headers'] = 'authorization, content-type'; h['access-control-allow-methods'] = 'GET, POST, PATCH, DELETE'; h['access-control-max-age'] = '86400'; h['timing-allow-origin'] = q.headers.origin; } if (q.method === 'OPTIONS') { s.writeHead(204, h); return s.end(); }
     try {

@@ -47,17 +47,21 @@ class Session {
 
 // ---------------------------------------------------------------- host
 export class HostSession extends Session {
-  constructor(save, me, online) {
+  constructor(save, me) {
     super(); this.host = true; this.save = save; this.code = save.id; this.seed = save.seed; this.pid = me.pid; this.links = new Map();
     this.sim = new Sim(save); this.world = this.sim.world; this.acc = 0; this.last = performance.now(); this.snapT = this.meT = this.plT = 0; this.saveT = this.bakT = 0;
     this.story = this.sim.storyState(); this.p = this.sim.addPlayer(me.pid, me.name, me.color, me); this.boot = false;
     // a worker keeps the world alive while the tab is hidden
     try { this.tick = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'], { type: 'text/javascript' }))); this.tick.onmessage = () => this.pump(); } catch { this.iv = setInterval(() => this.pump(), 33); }
     this.bye = () => this.persist(); addEventListener('pagehide', this.bye);
-    if (online) this.listen();
+    this.listen();
   }
   async listen() {
     try { this.bc = new BroadcastChannel(PREFIX + this.code); this.bc.onmessage = ({ data }) => { if (!data || data.to !== 'host') return; let l = this.links.get('bc' + data.from); if (data.bye) { if (l) this.drop(l); return; } if (!l) { l = { key: 'bc' + data.from, send: (m) => this.bc.postMessage({ to: data.from, m }), close() {} }; this.links.set(l.key, l); } this.recv(l, data.m); }; } catch { /* no channel */ }
+    if (this.save.solo) this.status = 'solo'; else this.dial(); // alone means alone: nothing leaves this computer
+  }
+  share() { this.save.solo = 0; this.persist(); this.dial(); } // from now on the code works
+  dial() {
     this.status = 'connecting';
     const open = async () => {
       if (this.closed) return; let Peer; try { Peer = await loadPeer(); } catch { this.status = 'offline'; return; }
