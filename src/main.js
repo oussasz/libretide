@@ -45,7 +45,7 @@ class App {
     else if (this.scr === 'alone') h = `<p class="sub">The whole story, the wars and the beasts, for you alone. Nobody can come in, Esc stops the sea, and it is kept on this computer. You can let friends in later.</p>${me}<div class="col">${L[0] ? `<button class="pri" data-a="go">Continue <small>${esc(L[0].name)}</small></button><button data-a="new">New voyage</button>` : '<button class="pri" data-a="new">Set sail alone</button>'}${L.length > 1 ? '<button data-a="scr|worlds">All voyages</button>' : ''}<button data-a="home">Back</button></div>`;
     else if (this.scr === 'worlds') h = `<div class="list">${L.map((w) => `<div class="row"><div class="tx"><b>${esc(w.name)}</b><span>${w.n > 1 ? `${w.n} captains, ` : ''}${where(w)}, ${this.ago(w.at)}</span></div><div class="bs"><button data-a="go|${w.id}">Sail</button><button data-a="del|${w.id}">${this.sure === w.id ? 'Delete for good?' : 'Delete'}</button></div></div>`).join('') || '<p class="dim">No voyages yet.</p>'}</div><div class="col"><button data-a="scr|alone">Back</button></div>`;
     else if (this.scr === 'opts') h = `${this.ui.settings()}${this.ui.keys()}<div class="col" style="margin-top:18px"><button data-a="home">Back</button></div>`;
-    else if (this.scr === 'about') h = aboutHtml(H.makers); else if (this.scr === 'help') h = helpHtml(); else if (this.scr === 'keep') h = keepHtml();
+    else if (this.scr === 'about') h = aboutHtml(H.makers); else if (this.scr === 'help') h = helpHtml(H); else if (this.scr === 'keep') h = keepHtml();
     else h = homeHtml(this, H);
     const wide = this.scr === 'seas' && !this.busy, front = this.scr === 'home' && !this.busy; t.className = front ? 'front' : wide ? 'wide' : ['form', 'about', 'help', 'keep'].includes(this.scr) && !this.busy ? 'form' : ''; this.ui.root.classList.toggle('front', front); if (front) { t.innerHTML = h; return; } t.innerHTML = `<div>${wide || t.className ? '' : `<h1>${NAME}</h1>`}${h}${t.className ? '' : `<p class="err" role="alert">${this.err}</p>`}${matchMedia('(hover: none) and (pointer: coarse)').matches ? '<p class="dim">You need a keyboard and a mouse to play.</p>' : ''}</div>`; if (wide) { H.th = H.sh = ''; H.fill(); }
   }
@@ -60,7 +60,7 @@ class App {
   }
   info() { return { pid: this.meI.pid, name: (this.meI.name || 'Captain').trim() || 'Captain', color: this.meI.color, flag: this.meI.flag || '', draw: this.meI.draw || '', av: this.meI.av | 0, skin: this.meI.skin | 0, build: this.meI.build | 0 }; }
   host(g) { this.begin(this.crew(new HostSession(g, this.info()))); }
-  crew(S) { S.sim.makers = this.H.makers.map((m) => m.n); return S; } // whoever built the game sails in it
+  crew(S) { S.sim.makers = [...this.H.makers.map((m) => m.n), ...this.H.friends]; return S; } // whoever built the game, or paid for its server, sails in it
   async resume(id) { // a shared world may already be open on a friend's machine
     const g = store.get(id); if (!g) { this.err = 'That save is damaged.'; this.title(); return; } const alone = !g.shared && Object.keys(g.players).length < 2; // even then it may be open in another tab
     this.busy = alone ? 'Setting sail...' : 'Looking for your friends at sea...'; this.title(); try { const s = new GuestSession(id, this.info()); await s.connect(alone ? 330 : 6000); this.busy = ''; this.begin(s); } catch (e) { this.busy = ''; if (e.message === 'self') { this.err = 'This sea is already open in another tab.'; this.title(); } else this.host(g); }

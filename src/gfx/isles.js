@@ -2,7 +2,8 @@
 import * as T from '../../vendor/three.module.min.js';
 import { Mesher } from './mesher.js';
 import { M, TEX, dress } from './mats.js';
-import { flagGeo, waveFlag, flagMat } from './flags.js';
+import { flagGeo, waveFlag, flagMat, bannerMat } from './flags.js';
+import { sponsors } from '../sponsors.js';
 import { lookOf, POSE, STRIDE } from './people.js';
 import { clamp, noise, smooth, fbm, mulberry } from '../core.js';
 export { flagGeo, waveFlag };
@@ -83,7 +84,8 @@ function town(g, w, o) { // laid out along the pier: -z local = inland
   { const p = put(-10, -2.5), h = Math.max(1, ht(p)); g.at(p[0], h - 1, p[1], D.a); g.use('stone'); g.k.setRGB(...wall); g.lathe(0, 0, 0, [[2.1, 0], [1.75, 3], [1.4, 9.4], [1.9, 9.7], [1.9, 10], [0.01, 10]], 18, 3); g.use('iron', '#22201d').ring(0, 10.8, 0, 1.8, 0.035, 18, 4); for (let i = 0; i < 9; i++) { const a = i * 0.698; g.bar([Math.cos(a) * 1.8, 10, Math.sin(a) * 1.8], [Math.cos(a) * 1.8, 10.8, Math.sin(a) * 1.8], 0.03, 0.03, 4); } g.use('glass', '#e8c07a').lathe(0, 10, 0, [[0.9, 0], [0.9, 1.7]], 10); g.use('iron', '#3a2a24').lathe(0, 11.7, 0, [[1.25, 0], [0.7, 0.7], [0.06, 1.1], [0.02, 1.9]], 12); glow.push({ x: o.x + p[0], y: h + 9.6, z: o.z + p[1], big: 1 }); }
   const f = put(0, -4.5), fh = Math.max(1, ht(f)); g.at(f[0], fh, f[1]); g.use('wood').tint('#8a7050', 0, 2).bar([0, -1, 0], [0, 13, 0], 0.15, 0.07, 8); g.at();
   wd(-0.6, 13.4, 1.42, 0.3, POSE.CROSS); wd(3.1, 14.2, 1.42, -1.9); wd(-2.6, 13.2, 1.42, 1.2, POSE.FIX); wd(0, 0, 1.42, 0, 0, [[0.4, -5], [-0.5, 4], [0.6, 12.8], [-1.6, 13.8]]); wd(0, 0, 1.42, 0, 0, [[-0.7, 12], [0.8, 6], [-0.4, -4]]); for (const [x, z] of [[-2.6, -8], [2.8, -13], [-4.5, -14], [6, -14.5]]) { const p = put(x, z), h = ht(p); if (h > 0.6) wd(x, z, h, R() * 6, R() < 0.5 ? POSE.IDLE : POSE.CROSS); }
-  return { glow, folk, flag: [f[0], fh + 11.8, f[1]] };
+  const paid = sponsors(), e = put(0, 14.95); if (paid.length) { g.at(e[0], 1.35, e[1], D.a); g.use('wood').tint('#5d4631', 0.2, 2); for (const x of [-2.9, 2.9]) g.bar([x, 0, 0], [x, 4.7, 0], 0.13, 0.1, 8); g.bar([-3.2, 4.45, 0], [3.2, 4.45, 0], 0.09, 0.09, 8); g.use('rope').tint('#8d7753', 0, 1); for (const x of [-2.4, -1.2, 0, 1.2, 2.4]) g.bar([x, 4.2, 0.02], [x, 4.6, 0.02], 0.03, 0.03, 5); g.at(); }
+  return { glow, folk, flag: [f[0], fh + 11.8, f[1]], paid: paid.length && { s: paid[o.cap % paid.length], p: [e[0], 1.35 + 3.3, e[1]], a: D.a } };
 }
 
 // ---------------------------------------------------------------- places worth the detour
@@ -127,6 +129,7 @@ export class Isles {
     const g = new Mesher(o.seed + 9); let q = null; if (o.lm) o.at ||= lmSpot(this.w, o); plants(g, this.w, o); const lg = o.lm ? landmark(g, this.w, o) : []; if (o.cap !== undefined) q = town(g, this.w, o); const grp = g.group({ under: ['rock', 'wood'] }), v = { o, grp, glow: q?.glow || lg, folk: q?.folk || [] }; grp.position.set(o.x, 0, o.z);
     const t = new T.Mesh(terrain(this.w, o), ground(o.biome)); t.receiveShadow = t.castShadow = true; t.layers.enable(1); grp.add(t);
     if (q) { v.flag = new T.Mesh(flagGeo(), flagMat(1, '#e8b04a')); v.flag.castShadow = true; v.flag.position.set(...q.flag); v.flag.scale.setScalar(1.5); grp.add(v.flag); }
+    if (q?.paid) for (const s of [0, Math.PI]) { const b = new T.Mesh(new T.PlaneGeometry(5.3, 1.95), bannerMat(q.paid.s)); b.position.set(...q.paid.p); b.rotation.y = q.paid.a + s; b.translateZ(0.03); b.castShadow = !s; b.receiveShadow = true; grp.add(b); }
     this.scene.add(grp); return v;
   }
   people(P, t, cam) { // townsfolk

@@ -102,3 +102,18 @@ test('the people who built it come from GitHub, through this server only', async
   const n = asked.length; await new Makers('', undefined, get).read(); await new Makers('../../etc', undefined, get).read(); assert.equal(asked.length, n, 'no repository, no question');
   const s = await up(); try { assert.deepEqual((await s.api('GET', '/makers')).makers, []); assert.equal((await fetch(`${s.base}/api/face/nobody`)).status, 404); const r = await fetch(`${s.base}/api/makers.svg`); assert.equal(r.headers.get('content-type'), 'image/svg+xml'); } finally { await s.stop(); }
 });
+
+test('a coin from Ko-fi is thanked once, and nothing private is kept', async () => {
+  const s = await up({ KOFI_TOKEN: 'secret-1', FUND_GOAL: '20' }), send = (d) => fetch(`${s.base}/api/kofi`, { method: 'POST', body: new URLSearchParams({ data: JSON.stringify({ verification_token: 'secret-1', message_id: 'm1', type: 'Donation', is_public: true, from_name: 'Jo', message: 'x'.repeat(5000), amount: '5.00', currency: 'USD', email: 'jo@example.com', ...d }) }) }).then((r) => r.status);
+  try {
+    assert.equal(await send({ verification_token: 'wrong' }), 403); assert.equal(await send({ verification_token: undefined }), 403); assert.equal(await send({ amount: 'lots' }), 400); assert.equal(await send({ amount: '-5' }), 400); assert.deepEqual((await s.api('GET', '/friends')).friends, []);
+    assert.equal(await send(), 200); assert.equal(await send(), 200); assert.equal(await send({ message_id: 'm2', from_name: 'Hidden', is_public: false }), 200); assert.equal(await send({ message_id: 'm3', from_name: 'hitler', currency: 'EUR' }), 200);
+    const f = await s.api('GET', '/friends'); assert.deepEqual(f.friends, ['Jo']); assert.equal(f.part, 0.5, 'two gifts of five towards twenty'); assert.doesNotMatch(JSON.stringify(s.db.all('SELECT * FROM gifts')), /example|xxx|Hidden|hitler/);
+  } finally { await s.stop(); }
+  const t = await up(); try { assert.equal((await fetch(`${t.base}/api/kofi`, { method: 'POST', body: new URLSearchParams({ data: '{"verification_token":""}' }) })).status, 403, 'closed until there is a token'); assert.equal((await t.api('GET', '/friends')).part, null); } finally { await t.stop(); }
+});
+
+test('a sponsor leaves after its last day', async () => {
+  const { SPONSORS, sponsors } = await import('../src/sponsors.js'), n = SPONSORS.length; SPONSORS.push({ n: 'Test', until: '2027-01-31' });
+  try { assert.ok(sponsors(Date.parse('2027-01-31T20:00:00Z')).some((s) => s.n === 'Test')); assert.ok(!sponsors(Date.parse('2027-02-01T01:00:00Z')).some((s) => s.n === 'Test')); } finally { SPONSORS.length = n; }
+});

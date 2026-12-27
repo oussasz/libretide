@@ -18,6 +18,14 @@ function worn(g) { // salt, sun and frayed edges
 function cloth(c, key) {
   const x = new T.CanvasTexture(c); x.colorSpace = T.SRGBColorSpace; x.anisotropy = 4; const m = new T.MeshStandardMaterial({ map: x, side: T.DoubleSide, roughness: 0.95, alphaTest: 0.5 }); if (key) MM.set(key, m); return m;
 }
+const BM = new Map();
+export function bannerMat(s) { // a sponsor's name, painted on canvas and hung at a port
+  if (BM.has(s.n)) return BM.get(s.n); const c = document.createElement('canvas'); c.width = 1024; c.height = 376; const g = c.getContext('2d'), m = cloth(c), draw = (pic) => {
+    g.globalCompositeOperation = 'source-over'; g.fillStyle = '#ddd0b2'; g.fillRect(0, 0, 1024, 376); g.strokeStyle = '#4a3322'; g.lineWidth = 7; g.strokeRect(24, 24, 976, 328); let x = 512, w = 900; if (pic) { const k = Math.min(300 / pic.width, 250 / pic.height); g.drawImage(pic, 210 - (pic.width * k) / 2, 188 - (pic.height * k) / 2, pic.width * k, pic.height * k); x = 680; w = 580; }
+    g.fillStyle = '#33231a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 150px Georgia, serif'; g.font = `700 ${Math.min(150, (150 * w) / g.measureText(s.n).width) | 0}px Georgia, serif`; g.fillText(s.n, x, 172); g.font = 'italic 40px Georgia, serif'; g.fillText('sponsor of this harbour', x, 300, w);
+    g.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${Math.random() < 0.6 ? '60,40,20' : '255,244,220'},.05)`; g.fillRect(Math.random() * 1024, Math.random() * 376, 4 + Math.random() * 160, 1 + Math.random() * 5); } m.map.needsUpdate = true;
+  }; draw(); if (s.img) { const i = new Image(); i.onload = () => draw(i); i.src = s.img; } BM.set(s.n, m); return m;
+}
 const DM = new Map();
 function drawnMat(t) { // what a captain drew
   let m = DM.get(t); if (m !== undefined) return m; const d = unpack(t); if (!d) { DM.set(t, null); return null; } if (DM.size > 80) for (const [k, o] of DM) { if (DM.size < 60) break; DM.delete(k); o?.map.dispose(); o?.dispose(); }

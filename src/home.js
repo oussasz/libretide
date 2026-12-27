@@ -1,6 +1,6 @@
 // The first screen: your captain and your ship in the middle, the open seas around them.
 import { NAME } from './config.js';
-import { links, foot } from './about.js';
+import { links, foot, fund, paid } from './about.js';
 import { STARTERS, SKIN_LVL, N_FACE, shipStats, levelOf, rankOf } from './data.js';
 import { flagSrc, FLAGS } from './flags.js';
 import { NEWS } from './news.js';
@@ -20,10 +20,10 @@ function yard(H, m) { // the ship in the picture is this one
   return `<section class="yard"><div class="pick" role="group" aria-label="First ship">${STARTERS.map((s, i) => `<button data-a="h|ship|${i}" class="${i === b ? 'on' : ''}" aria-pressed="${i === b}">${STARTN[i][0]}</button>`).join('')}</div><p>${STARTN[b][1]}</p><div class="sb">${bar('Guns', (q.guns[0].length + q.guns[1].length + q.guns[2].length + q.guns[3].length) / 6)}${bar('Speed', q.speed / 25)}${bar('Turning', q.turn / 1.3)}${bar('Hold', 0.3 + hold * 0.35)}</div><div class="pt" role="group" aria-label="Paint">${SKINN.map((n, i) => { if (!n) return ''; const lock = lvl < SKIN_LVL[i]; return `<button data-a="h|paint|${i}" class="s${i} ${m.skin === i ? 'on' : ''}" ${lock ? 'disabled' : ''} title="${n}${lock ? `, from level ${SKIN_LVL[i]}` : ''}" aria-label="${n}"><i></i></button>`; }).join('')}<small>${SKINN[m.skin] || SKINN[0]}</small></div></section>`;
 }
 function right(H) {
-  const L = H.seas.filter((s) => s.open).sort((a, b) => b.players - a.players || b.active - a.active).slice(0, 4), T = (H.tops || []).slice(0, 5);
+  const F = fund(H), P = paid(), L = H.seas.filter((s) => s.open).sort((a, b) => b.players - a.players || b.active - a.active).slice(0, F ? 3 : 4), T = (H.tops || []).slice(0, F ? 3 : 5), n = 3 - !!F - !!P - !!(F && P && T.length); // everything fits on one screen
   return `<aside class="hm-r"><section><h3>Open now <button class="ln" data-a="h|go">All servers</button></h3>${L.length ? `<ul class="sv">${L.map((s) => `<li><button data-a="h|join|${s.id}" ${s.players >= s.max ? 'disabled' : ''}><img class="fl" src="${flagSrc(s.flag)}" alt="${esc(FLAGS[s.flag] || '')}"><b>${esc(s.name)}</b><em>${s.players}/${s.max}</em></button></li>`).join('')}</ul>` : `<p class="dim">${H.state === 'down' ? 'The server does not answer right now. You can still play alone.' : H.state === 'new' ? 'Looking out to sea...' : 'Nobody has opened a server yet. Be the first.'}</p>`}</section>
     ${T.length ? `<section><h3>Best captains <button class="ln" data-a="h|tops">See all</button></h3><ul class="tp">${T.map((c, i) => `<li><span>${i + 1}</span>${face(c.av, c.c)}${c.fl ? `<img class="fl" src="${flagSrc(c.fl)}" alt="">` : ''}<b>${esc(c.n)}</b><em>${c.f}</em></li>`).join('')}</ul></section>` : ''}
-    <section><h3>News</h3><ul class="nw">${NEWS.slice(0, 3).map(([d, t, s]) => `<li><b>${esc(t)}</b><p>${esc(s)}</p><small>${esc(d)}</small></li>`).join('')}</ul></section></aside>`;
+    ${F}${P}${n ? `<section><h3>News</h3><ul class="nw">${NEWS.slice(0, n).map(([d, t, s]) => `<li><b>${esc(t)}</b><p>${esc(s)}</p><small>${esc(d)}</small></li>`).join('')}</ul></section>` : ''}</aside>`;
 }
 export function homeHtml(A, H) {
   const w = H.last(), n = H.online, at = n ? `<small>${n} at sea</small>` : '';

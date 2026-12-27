@@ -5,7 +5,7 @@ import { DLG, WHO, FACN, SHIPN, SHIPD, MOD, MONN, BARK, EVT, PERKN, TUNEN, SKINN
 import { Chart } from './chart.js';
 import { MiniMap } from './minimap.js';
 import { NAME } from './config.js';
-import { share } from './about.js';
+import { share, coin } from './about.js';
 import { flagSrc } from './flags.js';
 import { flagUrl } from './banner.js';
 
@@ -236,5 +236,5 @@ export class UI {
   endChoice() { this.box('end', '<img src="assets/p/admiral.webp" alt=""><h2>The Tide Compass</h2><p>It hums in your hand. Below the hull, ten thousand faces are waiting.</p><div class="two"><button data-a="end|break"><b>Break it</b><span>The drowned rest. Their waters are free.</span></button><button data-a="end|keep"><b>Keep it</b><span>The drowned never attack you again. They serve.</span></button></div>'); }
   settings() { const s = this.app.set, r = (k, n) => `<label class="vol">${n}<input type="range" min="0" max="1" step="0.05" value="${s[k]}" data-set="${k}"></label>`; return r('music', 'Music') + r('sfx', 'Sea and guns') + r('voice', 'Voices') + `<label class="vol">Aim help<input type="checkbox" ${s.assist ? 'checked' : ''} data-set="assist"></label>`; }
   keys() { const K = [[`${key('KeyW')} ${key('KeyS')}`, 'sails'], [`${key('KeyA')} ${key('KeyD')}`, 'steer'], [key('KeyX'), 'keep sailing'], [key('KeyZ'), 'anchor'], ['Mouse', 'aim, left button fires'], ['Right button', 'mortar'], ['Shift', 'burst of speed'], [key('KeyV'), 'change camera'], [key('KeyQ'), 'look behind'], ['1 2 3', 'kind of shot'], [key('KeyE'), 'act'], [key('KeyR'), 'hold to repair'], [key('KeyC'), 'your ship'], [key('KeyM'), 'chart'], ['Wheel', 'zoom'], ['Middle button', 'point something out'], ['Enter', 'chat']]; return `<dl>${K.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`; }
-  menu() { this.box('menu', `<h2>${esc(this.S.save?.name || this.S.info?.name || this.S.worldName || NAME)}</h2><div class="col"><button class="pri" data-a="x">Back to the sea</button>${this.S.save?.solo ? '<button data-a="letin">Let friends in</button>' : '<button data-a="invite">Copy invite link</button>'}<button data-a="full">Full screen</button><button data-a="quit">Save and leave</button></div>${this.S.save?.solo ? '' : share(this.link, `Come aboard! I am sailing in ${NAME}.`, false)}${this.app.H.owner(this.S)}${this.settings()}${this.keys()}`); }
+  menu() { this.box('menu', `<h2>${esc(this.S.save?.name || this.S.info?.name || this.S.worldName || NAME)}</h2><div class="col"><button class="pri" data-a="x">Back to the sea</button>${this.S.save?.solo ? '<button data-a="letin">Let friends in</button>' : '<button data-a="invite">Copy invite link</button>'}<button data-a="full">Full screen</button><button data-a="quit">Save and leave</button></div>${this.S.save?.solo ? '' : share(this.link, `Come aboard! I am sailing in ${NAME}.`, false)}${coin() ? `<p class="cn2">${coin()}</p>` : ''}${this.app.H.owner(this.S)}${this.settings()}${this.keys()}`); }
 }

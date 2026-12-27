@@ -21,7 +21,7 @@ Look at your change in a real browser, not only in the tests. Two players: `/?pi
 4. **Old saves must open.** Worlds live for months. Give every new field a default where it is read (`r.field ??= 0`), never reorder or remove entries in the lists in `data.js` (saves hold their positions), and add new database columns to the list in `server/db.js`.
 5. **Changed what travels? Raise `PROTO`** in `src/wire.js`, so old pages are told to reload.
 6. **No build step, no new packages.** The page is plain JavaScript modules; the server uses `ws` and Node itself. **[test]**
-7. **Nothing from other sites.** No analytics, ads, web fonts, CDNs or trackers. **[test]**
+7. **Nothing from other sites.** No analytics, ad networks, web fonts, CDNs or trackers. Sponsors live in `src/sponsors.js`, are marked as sponsors, and never cover the sea. **[test]**
 8. **Never ask for more than a name and a password.** No email, no phone, no location. Log no addresses, tokens or chat.
 9. **Fair for everyone.** Nothing that makes a captain stronger can be bought with money. Paint, flags and portraits change looks only.
 10. **Nobody comes aboard without the captain's yes.** The same goes for duels and invitations.
@@ -54,4 +54,5 @@ Open an issue before you change: the licence, `AGENTS.md`, accounts and password
 | change flags captains draw | `src/banner.js`: append only, saved flags hold positions |
 | add a new mode, a new map, or something that is not here yet | go ahead: open an issue, build it in its own file where you can, and keep the rules above |
 | change support, sharing, or any outside link | `src/config.js`, `src/about.js`; icons in `src/logos.js` |
+| add a sponsor, or change how coins are thanked | `src/sponsors.js`, `server/friends.js` |
 | change the first screen or server list | `src/home.js`, `src/harbour.js` |

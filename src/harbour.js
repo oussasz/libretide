@@ -31,7 +31,7 @@ export class Harbour {
   constructor(app) {
     this.app = app; this.box = app.meI.tmp ? sessionStorage : localStorage; this.token = this.box.getItem('lt.token') || ''; this.me = null;
     this.seas = []; this.favs = new Set(); this.seen = []; this.tab = 'all'; this.q = ''; this.sort = 'players'; this.dir = -1; this.full = read('lt.full', 0); this.empty = read('lt.empty', 0); this.sel = '';
-    this.state = 'new'; this.err = ''; this.ping = 0; this.online = 0; this.makers = read('lt.makers', []);
+    this.state = 'new'; this.err = ''; this.ping = 0; this.online = 0; this.makers = read('lt.makers', []); this.friends = read('lt.friends', []); this.part = null;
   }
   keep(t) { this.token = t || ''; if (t) this.box.setItem('lt.token', t); else this.box.removeItem('lt.token'); }
   async api(m, p, b) {
@@ -48,7 +48,7 @@ export class Harbour {
 
   // ------------------------------------------------------------ who you are
   async start() { // one quiet look at the server when the game opens
-    if (this.token) try { this.take(await this.api('GET', '/me')); } catch { /* shown when it matters */ } await this.load(); this.redraw(); try { this.makers = (await this.api('GET', '/makers')).makers; write('lt.makers', this.makers); } catch { /* the last list */ } try { this.tops = (await this.api('GET', '/top')).top; this.redraw(); } catch { /* not today */ }
+    if (this.token) try { this.take(await this.api('GET', '/me')); } catch { /* shown when it matters */ } await this.load(); this.redraw(); try { this.makers = (await this.api('GET', '/makers')).makers; write('lt.makers', this.makers); } catch { /* the last list */ } try { const f = await this.api('GET', '/friends'); this.friends = f.friends; this.part = f.part; write('lt.friends', f.friends); } catch { /* the last list */ } try { this.tops = (await this.api('GET', '/top')).top; this.redraw(); } catch { /* not today */ }
   }
   async someone() { // everybody can play. A guest becomes an account later without losing anything.
     const m = this.app.info(), v = { name: m.name }; for (const k of LOOK) v[k] = m[k];
