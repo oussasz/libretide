@@ -86,7 +86,7 @@ export class Harbour {
   tableHtml() {
     if (this.tab === 'top') return this.topHtml(); const L = this.rows();
     if (!L.length) {
-      const N = { all: this.q || this.full || this.empty ? 'No server matches that.' : 'No servers yet. Make the first one.', fav: 'No favourites yet. Press the star next to a server to keep it here.', seen: 'You have not sailed anywhere yet.', mine: this.me?.account ? 'You have no server yet. Make one: it is free and it is yours.' : 'Make an account and you can run your own servers, for free.' };
+      const N = { all: this.q || this.full || this.empty ? 'No server matches that.' : 'No servers yet. Make the first one.', fav: 'No favourites yet. Press the medal next to a server to keep it here.', seen: 'You have not sailed anywhere yet.', mine: this.me?.account ? 'You have no server yet. Make one: it is free and it is yours.' : 'Make an account and you can run your own servers, for free.' };
       return `<p class="none">${N[this.tab]}</p>`;
     }
     const th = (k, n, c = '') => `<th class="${c}" aria-sort="${this.sort === k ? (this.dir < 0 ? 'descending' : 'ascending') : 'none'}"><button data-a="h|sort|${k}">${n}${this.sort === k ? (this.dir < 0 ? ' ↓' : ' ↑') : ''}</button></th>`;
@@ -108,7 +108,7 @@ export class Harbour {
     CAPITALS.forEach((p, i) => { g.beginPath(); g.arc(X(p.x), Y(p.z), 8, 0, 7); g.fillStyle = FAC_COLOR[s.own[i]] || '#555'; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#2c1d0c'; g.stroke(); });
   }
   seasHtml() {
-    const bar = `<div class="bar"><input id="hq" type="search" placeholder="Name, owner or country" aria-label="Search servers" value="${esc(this.q)}"><label><input type="checkbox" id="hfull" ${this.full ? 'checked' : ''}>Hide full</label><label><input type="checkbox" id="hempty" ${this.empty ? 'checked' : ''}>Hide empty</label><span></span><button data-a="h|quick">Quick play</button><button class="pri" data-a="h|make">Create a server</button></div>`;
+    const bar = `<div class="srch"><input id="hq" type="search" placeholder="Name, owner or country" aria-label="Search servers" value="${esc(this.q)}"><label><input type="checkbox" id="hfull" ${this.full ? 'checked' : ''}>Hide full</label><label><input type="checkbox" id="hempty" ${this.empty ? 'checked' : ''}>Hide empty</label><span></span><button data-a="h|quick">Quick play</button><button class="pri" data-a="h|make">Create a server</button></div>`;
     const body = this.state === 'down' ? '<p class="none">The server does not answer right now.</p><div class="none"><button data-a="h|again">Try again</button> <button data-a="scr|alone">Play on this computer</button></div>' : `<nav>${TABS.map(([k, n]) => `<button data-a="h|tab|${k}" class="${this.tab === k ? 'on' : ''}">${n}</button>`).join('')}</nav>${bar}<p class="err" role="alert">${esc(this.err)}</p><div class="split"><div class="tb" id="htb"></div><aside id="hside"></aside></div>`;
     return `<div class="hb"><div class="top"><button data-a="home">Back</button><h2>Servers</h2><span class="st">${this.stat()}</span>${this.chip()}</div>${body}</div>`;
   }

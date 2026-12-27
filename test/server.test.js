@@ -51,7 +51,7 @@ test('twenty captains share a sea and the twenty-first is told it is full', asyn
     const C = []; for (const t of T.slice(0, 20)) C.push(await s.join(id, t.token)); assert.ok(C.every((c) => c.hi)); assert.equal((await s.join(id, T[20].token)).bye, 'full');
     for (const c of C) c.send({ k: 'in', i: { turn: 1, sail: 3, ax: 1, az: 1 } }); await wait(900); assert.ok(C.every((c) => c.snaps > 4), 'everybody gets the picture'); const sn = decodeSnap(C[0].last); assert.ok(sn.S.length > 0);
     const pl = C[3].got.filter((d) => d.k === 'pl').at(-1); assert.equal(pl.l.length, 20); assert.equal(new Set(pl.l.map((p) => p.c)).size, 20, 'twenty different colours'); const v = (await s.api('GET', '/seas')).seas[0]; assert.equal(v.players, 20); assert.equal(v.on.length, 20);
-    C[5].w.close(); await wait(400); assert.equal((await s.join(id, T[20].token)).hi?.k, 'welcome', 'a free place can be taken');
+    C[5].w.close(); await wait(400); assert.equal((await s.api('GET', '/seas')).seas[0].players, 19, 'only who is at sea now is counted'); assert.equal((await s.join(id, T[20].token)).hi?.k, 'welcome', 'a free place can be taken');
   } finally { await s.stop(); }
 });
 

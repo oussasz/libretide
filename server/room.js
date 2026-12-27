@@ -15,7 +15,7 @@ export class Room {
   }
   get n() { return this.links.size; }
   get info() { const w = this.w; return { id: w.id, name: w.name, flag: w.flag, max: w.max, owner: w.owner, open: w.open, season: w.season }; }
-  live() { return { n: this.n, on: [...this.links.values()].map((l) => ({ pid: l.pid, n: l.u.name, fl: l.u.flag, av: l.u.av, c: this.sim.players.get(l.pid)?.r.color ?? 0, f: Math.round(this.sim.players.get(l.pid)?.r.fame || 0) })), ev: this.sim.evn ? { t: this.sim.evn.t, n: this.sim.evn.n } : null, war: this.sim.war ? this.sim.war.tid : null, ...metaOf(this.g) }; }
+  live() { return { ...metaOf(this.g), n: this.n, on: [...this.links.values()].map((l) => ({ pid: l.pid, n: l.u.name, fl: l.u.flag, av: l.u.av, c: this.sim.players.get(l.pid)?.r.color ?? 0, f: Math.round(this.sim.players.get(l.pid)?.r.fame || 0) })), ev: this.sim.evn ? { t: this.sim.evn.t, n: this.sim.evn.n } : null, war: this.sim.war ? this.sim.war.tid : null }; }
 
   join(l) { // l: { u, pid, send(string or buffer), end(why) }
     const old = this.links.get(l.pid); if (old) { clearTimeout(old.late); this.links.delete(l.pid); if (!old.gone) old.end('twice'); }
