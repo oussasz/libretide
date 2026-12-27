@@ -36,7 +36,7 @@ People can now play at that address. If you serve the page from somewhere else, 
 | `MAX_SEAS` | `3` | servers one account may own |
 | `IDLE_MS` | 20 minutes | a captain who touches nothing for this long is sent to port. A sea nobody sails is saved and put to sleep after 20 seconds |
 | `GITHUB_REPO` | none (`oussasz/black-tide` in the compose file) | `owner/name`. The server reads that project's contributors from GitHub every three hours and shows them in the game. Players' browsers never talk to GitHub |
-| `KOFI_TOKEN` | none | the verification token from Ko-fi's webhook page. Point that page at `https://your-server/api/kofi`, and whoever sends a coin with a public name is thanked in the game by itself. Only that name, the sum and the day are kept |
+| `KOFI_TOKEN` | none | the verification token from Ko-fi's webhook page. Point that page at `https://your-server/api/kofi`, and whoever sends a coin with a public name is thanked in the game by itself. Only that name, the sum and the day are kept. `tools/kofi-token.sh` puts the token in place without showing it |
 | `FUND_GOAL`, `FUND_CURRENCY` | none, `USD` | what the server needs each month, and the currency of your Ko-fi page. Players see a bar fill up, never the sums |
 | `HOUSE` | on | `0` leaves out the three seas that belong to everyone |
 | `LIMITS` | on | `0` turns the rate limits off, for tests only |

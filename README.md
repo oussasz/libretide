@@ -125,7 +125,7 @@ No ad networks, no trackers, and nothing you can pay for makes a ship stronger. 
 - **Bring a friend.** Send them https://libretide.online. An empty sea is a sad sea.
 - **Star the project**, so others find it.
 - **Build something**, however small.
-- **A coin for the server**, from the Support button in the game. It pays for the game server first, then for a bigger one. Leave your name and the game thanks you by itself.
+- **[A coin for the server](https://ko-fi.com/oussasz)**, there or from the Support button in the game. It pays for the game server first, then for a bigger one. Leave your name and the game thanks you by itself.
 - **Sponsor a harbour.** Your banner hangs at every port and your name stands on the first screen. No pop-ups, and nobody is followed.
 
 ## Licence
