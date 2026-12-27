@@ -5,7 +5,9 @@
 set -euo pipefail
 : "${LIBRETIDE_HOST:?say where: LIBRETIDE_HOST=user@machine tools/kofi-token.sh}"
 read -rsp 'Paste the Ko-fi verification token, then press Enter (it stays hidden): ' T; echo
-T="${T//[[:space:]]/}"; [[ "$T" =~ ^[A-Za-z0-9-]{8,80}$ ]] || { echo 'That does not look like a token. Nothing was changed.'; exit 1; }
+T="${T//[[:space:]]/}"; [ -n "$T" ] || { echo 'Nothing arrived. In a terminal, paste with Ctrl+Shift+V or the right mouse button. Nothing was changed.'; exit 1; }
+[[ "$T" != http* ]] || { echo 'That is an address, not the token. Nothing was changed.'; exit 1; }
+[[ "$T" =~ ^[A-Za-z0-9-]{8,80}$ ]] || { echo "That does not look like a token: ${#T} characters arrived, and only letters, digits and dashes are expected (usually 36). Nothing was changed."; exit 1; }
 printf 'KOFI_TOKEN=%s\n' "$T" | ssh "$LIBRETIDE_HOST" 'set -e
   D=${D:-/opt/libretide}; N=$(cat); O=$(sudo grep -v "^KOFI_TOKEN=" $D/.env || true); printf "%s\n%s\n" "$O" "$N" | sudo tee $D/.env.new >/dev/null
   sudo chmod 600 $D/.env.new; sudo mv $D/.env.new $D/.env; [ -z "${DRY:-}" ] || exit 0; cd $D/app
