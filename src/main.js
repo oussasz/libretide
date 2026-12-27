@@ -82,8 +82,8 @@ class App {
     addEventListener('blur', () => { this.keys.clear(); M.l = M.r = 0; });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('keydown', (e) => {
-      const S = this.S, u = this.ui; if (!S || e.target.tagName === 'INPUT' && e.target.type !== 'range' || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.code; if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault(); if (e.repeat) return; const pr = S.me?.prompt;
-      if (k === 'Escape') { if (u.map.on) u.map.show(0); else if (u.panel) u.close(); else if (!u.modal.hidden) { if (u.modal.className === 'menu') u.do('x', []); else if (u.modal.className === 'how') u.do('how', []); } else { u.menu(); this.pause(true); } return; }
+      const S = this.S, u = this.ui; if (!S && e.code === 'Escape' && !this.busy) { if (!u.shut() && this.scr !== 'home') this.menuDo('home', []); return; } if (!S || e.target.tagName === 'INPUT' && e.target.type !== 'range' || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.code; if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault(); if (e.repeat) return; const pr = S.me?.prompt;
+      if (k === 'Escape') { if (u.map.on) u.map.show(0); else if (u.panel) u.close(); else if (!u.modal.hidden) u.shut(); else { u.menu(); this.pause(true); } return; }
       if (!u.modal.hidden) { if (u.modal.className === 'how' && (k === 'Enter' || k === 'Space')) u.do('how', []); return; } this.keys.add(k);
       if (k === 'KeyW' || k === 'ArrowUp' || k === 'KeyS' || k === 'ArrowDown') { this.cruise = 0; if (k === 'KeyW' || k === 'ArrowUp') this.anchor(0); } else if (k === 'KeyZ') this.anchor(!this.anc);
       else if (k === 'KeyV') this.view(this.set.cam + (e.shiftKey ? -1 : 1)); else if (k === 'KeyX') { this.cruise = this.cruise || S.me?.auto || !S.me?.helm ? 0 : 1; }

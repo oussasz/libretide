@@ -33,6 +33,7 @@ export class UI {
       <div id="mid"><div id="hint"></div><div id="prompt" hidden></div><div id="sails"></div></div><button id="anc" data-a="anchor" aria-label="Anchor" title="Drop or raise the anchor">${ico('anchor')}<kbd></kbd></button><div id="ammo"></div><div id="mini" role="button" tabindex="0" aria-label="Compass and map. Click for the chart, drag to swing it, scroll to see further"><canvas></canvas><b></b><i></i></div><div id="cam"></div>
       <div id="dlg" hidden><img alt=""><div><b></b><p></p></div></div><div id="bark" hidden></div>`;
     this.$ = (s) => this.hud.querySelector(s); this.pan = el('div', '', this.root); this.pan.id = 'panel'; this.pan.hidden = true; this.map = new Chart(this, this.root); this.mini = new MiniMap(this, this.$('#mini')); this.modal = el('div', '', this.root); this.modal.id = 'modal'; this.modal.hidden = true;
+    this.modal.addEventListener('pointerdown', (e) => { if (e.target === this.modal && !e.button) this.shut(); });
     const act = (e) => { const b = e.target.closest?.('[data-a]'); if (!b || b.disabled) return; if (e.type === 'click' ? e.detail !== 0 : e.button) return; const [n, ...a] = b.dataset.a.split('|'); this.do(n, a.map((v) => (/^-?\d+(\.\d+)?$/.test(v) ? +v : v))); };
     for (const r of [this.root, this.hud]) { r.addEventListener('pointerdown', act); r.addEventListener('click', act); r.addEventListener('contextmenu', (e) => e.preventDefault()); }
     this.root.addEventListener('input', (e) => { const k = e.target.dataset?.set; if (k) { this.app.set[k] = e.target.type === 'checkbox' ? +e.target.checked : +e.target.value; this.app.saveSet(); } });
@@ -232,6 +233,7 @@ export class UI {
   }
 
   // ------------------------------------------------------------ full-screen boxes
+  shut() { const k = this.modal.className; if (this.modal.hidden || (k !== 'menu' && k !== 'how')) return false; this.do(k === 'menu' ? 'x' : 'how', []); return true; } // the other windows ask something and wait for an answer
   box(cls, html) { this.modal.className = cls; this.modal.innerHTML = `<div>${html}</div>`; this.modal.hidden = false; }
   endChoice() { this.box('end', '<img src="assets/p/admiral.webp" alt=""><h2>The Tide Compass</h2><p>It hums in your hand. Below the hull, ten thousand faces are waiting.</p><div class="two"><button data-a="end|break"><b>Break it</b><span>The drowned rest. Their waters are free.</span></button><button data-a="end|keep"><b>Keep it</b><span>The drowned never attack you again. They serve.</span></button></div>'); }
   settings() { const s = this.app.set, r = (k, n) => `<label class="vol">${n}<input type="range" min="0" max="1" step="0.05" value="${s[k]}" data-set="${k}"></label>`; return r('music', 'Music') + r('sfx', 'Sea and guns') + r('voice', 'Voices') + `<label class="vol">Aim help<input type="checkbox" ${s.assist ? 'checked' : ''} data-set="assist"></label>`; }
