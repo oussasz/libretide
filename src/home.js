@@ -4,13 +4,10 @@ import { STARTERS, SKIN_LVL, N_FACE, shipStats, levelOf, rankOf } from './data.j
 import { flagSrc, FLAGS } from './flags.js';
 import { NEWS } from './news.js';
 import { SKINN, STARTN } from './text.js';
-import { esc, face } from './ui.js';
-
-const G = { gear: 'M10 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM10 2v3M10 15v3M2 10h3M15 10h3M4.3 4.3l2.1 2.1M13.6 13.6l2.1 2.1M4.3 15.7l2.1-2.1M13.6 6.4l2.1-2.1', book: 'M10 5C8 3.5 5 3.5 3 4v11c2-.5 5-.5 7 1 2-1.5 5-1.5 7-1V4c-2-.5-5-.5-7 1zM10 5v11', heart: 'M10 16.5C4 12 3 9.5 3 7.5a3.5 3.5 0 0 1 7-1 3.5 3.5 0 0 1 7 1c0 2-1 4.5-7 9z', code: 'M7 5l-5 5 5 5M13 5l5 5-5 5' };
-const icon = (n) => `<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="${G[n]}"/></svg>`;
+import { esc, face, ico } from './ui.js';
 
 export function topBar(H) {
-  return `<header class="hm-top"><div class="brand"><img src="assets/i/logo.webp" alt=""><h1>${NAME}</h1></div><div class="tools">${SUPPORT ? `<a class="btn sup" href="${SUPPORT}" target="_blank" rel="noopener">${icon('heart')}Support our team</a>` : ''}${REPO ? `<a class="btn" href="${REPO}" target="_blank" rel="noopener">${icon('code')}Source code</a>` : ''}<button data-a="guide">${icon('book')}How to play</button><button data-a="scr|opts">${icon('gear')}Settings</button>${H.me?.account ? '' : '<button data-a="h|login">Log in</button>'}</div></header>`;
+  return `<header class="hm-top"><div class="brand"><img src="assets/i/logo.webp" alt=""><h1>${NAME}</h1></div><div class="tools">${SUPPORT ? `<a class="btn sup" href="${SUPPORT}" target="_blank" rel="noopener">${ico('fame')}Support our team</a>` : ''}${REPO ? `<a class="btn" href="${REPO}" target="_blank" rel="noopener">${ico('planks')}Source code</a>` : ''}<button data-a="guide">${ico('chart')}How to play</button><button data-a="scr|opts">${ico('hands')}Settings</button>${H.me?.account ? '' : '<button data-a="h|login">Log in</button>'}</div></header>`;
 }
 function card(H, m) { // who you are
   const u = H.me, acc = u?.account, f = u?.fame || 0, l = levelOf(f);

@@ -9,6 +9,7 @@ import { U, skyEnv } from './mats.js';
 import { Ships, DECK, deckY } from './ships.js';
 import { Sky, film } from './sky.js';
 import { FX } from './fx.js';
+import { Studio } from './shots.js';
 import { clamp, damp, lerp, smooth, wrap, TAU, DAY, MAEL_R } from '../core.js';
 import { FAC_COLOR, CLASSES } from '../data.js';
 
@@ -37,7 +38,7 @@ export class View {
   constructor(canvas) {
     const gl = (this.gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })); gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 0.92; gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFShadowMap; gl.shadowMap.autoUpdate = false; gl.setClearColor('#06121b');
     this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(36, 1, 4, 700); this.H = this.h = 74; this.tx = this.tz = 0; this.dpr = Math.min(devicePixelRatio || 1, 2); this.max = this.dpr; this.ft = 16; this.good = 0; this.cone = 0; this.lookX = this.lookZ = 0; this.t = 0;
-    const N = noiseTex(); this.sea = new Ocean(N); this.scene.add(this.sea.mesh); this.isles = new Isles(this.scene); this.ships = new Ships(this.scene); this.fx = new FX(this.scene, N); this.life = new Life(this.scene, N, this.sea.u); this.sky = new Sky(this.scene, N, this.sea.u); this.scene.fog = new T.FogExp2('#000', 0.0001); this.view = 0; this.zoom = 1; this.look = { x: 0, y: 0, back: 0, hold: 0 }; this.R = { yaw: Math.PI, lx: 0, ly: 0, d: 70, p: 0.47, fov: 46, y: 3, ahead: 0.26, deck: 0, low: 1, lift: 0, hz: 0.0016 }; this.yaw = Math.PI; this.scene.environment = skyEnv(gl); this.fx.bow = (s) => this.ships.bow(s); this.ships.spray = (...a) => this.fx.spray(...a); this.ships.mist = (p, L) => { for (let i = 0; i < 5; i++) this.fx.smoke(p.x + (Math.random() - 0.5) * L, 2 + Math.random() * 5, p.z + (Math.random() - 0.5) * L, 9, 9, 0, 0, 0.95, 0.8); }; this.ships.extra = (P, t) => { this.isles.people(P, t, this.c); this.fx.man(P, t); }; this.ucam = this.cam.clone(); this.ucam.layers.set(1);
+    const N = noiseTex(); this.sea = new Ocean(N); this.scene.add(this.sea.mesh); this.isles = new Isles(this.scene); this.ships = new Ships(this.scene); this.fx = new FX(this.scene, N); this.life = new Life(this.scene, N, this.sea.u); this.sky = new Sky(this.scene, N, this.sea.u); this.scene.fog = new T.FogExp2('#000', 0.0001); this.view = 0; this.zoom = 1; this.look = { x: 0, y: 0, back: 0, hold: 0 }; this.R = { yaw: Math.PI, lx: 0, ly: 0, d: 70, p: 0.47, fov: 46, y: 3, ahead: 0.26, deck: 0, low: 1, lift: 0, hz: 0.0016 }; this.yaw = Math.PI; this.scene.environment = skyEnv(gl); this.shots = new Studio(gl, this.scene.environment); this.fx.bow = (s) => this.ships.bow(s); this.ships.spray = (...a) => this.fx.spray(...a); this.ships.mist = (p, L) => { for (let i = 0; i < 5; i++) this.fx.smoke(p.x + (Math.random() - 0.5) * L, 2 + Math.random() * 5, p.z + (Math.random() - 0.5) * L, 9, 9, 0, 0, 0.95, 0.8); }; this.ships.extra = (P, t) => { this.isles.people(P, t, this.c); this.fx.man(P, t); }; this.ucam = this.cam.clone(); this.ucam.layers.set(1);
     this.sun = new T.DirectionalLight('#ffffff', 3); this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.18; this.sun.shadow.radius = 2.2; this.sun.layers.enable(1); this.scene.add(this.sun, this.sun.target); this.hemi = new T.HemisphereLight('#ffffff', '#3b4a50', 2); this.hemi.layers.enable(1); this.scene.add(this.hemi);
     this.pl = Array.from({ length: 4 }, () => { const l = new T.PointLight('#fff', 0, 60, 1.8); this.scene.add(l); return l; });
     this.fogU = { uC: { value: C('#fff') }, uA: { value: 0 }, uT: { value: 0 }, uP: { value: new T.Vector2() }, tN: { value: N } };
@@ -77,6 +78,7 @@ export class View {
     if (st > 0.55 && Math.random() < 0.0022 * st) { this.fl = 1; this.onThunder?.(); }
   }
   frame(S, dt, aimW) {
+    this.shots.tick();
     this.t += dt; const t = S.time, m = S.my, c = this.c, R0 = this.R, F = this.focus, old = !!F && !F.cine, C0 = old ? CAMS[4] : F ? null : CAMS[this.view], big = m && !F ? CLASSES[m.cls].len - 15 : 0; let fx = F?.x ?? m?.x ?? 0, fz = F?.z ?? m?.z ?? 0; const jump = this.snap || Math.hypot(fx - this.tx, fz - this.tz) > 160, K = (k, v, q) => (R0[k] = jump ? v : damp(R0[k], v, q, dt));
     // the rig: everything glides, so changing the view never cuts
     const L = this.look, ease = (v) => Math.sign(v) * Math.pow(Math.max(0, Math.abs(v) - 0.12) / 0.88, 1.2), G0 = C0 || { d: F.d, p: F.p, fov: F.fov, look: 0, ahead: 0, y: F.y, max: 1 }, deck = C0?.k === 'deck' && m && !m.dead ? 1 : 0, zm = this.zoom;

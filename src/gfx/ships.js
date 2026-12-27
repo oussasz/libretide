@@ -5,7 +5,7 @@ import { deckMap, walk, rise, fold, gunAt, gunSize, wheelAt, ladderAt, STEP as T
 import { M } from './mats.js';
 import { People, POSE, STRIDE, lookOf } from './people.js';
 import { flagGeo, waveFlag, flagMat } from './flags.js';
-import { CLASSES, TOWER, slotPos, slotCount, slotKind, hullBeam, FAC_COLOR, COLORS } from '../data.js';
+import { CLASSES, TOWER, slotPos, slotCount, slotKind, hullBeam, defaultFit, FAC_COLOR, COLORS } from '../data.js';
 import { TAU, clamp, damp, lerp, smooth, waveHeight, maelDip, wrap, mulberry, lerpAngle } from '../core.js';
 
 export const DECK = [1.35, 1.7, 2.1, 2.7, 0, 1.55, 3.05], MAST = [11.5, 15, 18.5, 22, 0, 17.5, 25.5], RAIL = 0.86;
@@ -68,9 +68,10 @@ function hull(s, look, stripe) {
   const clut = [], K = fold(CLASSES[cls]), R = g.R, pail = (x, z, w = 1) => { if (w) clut.push([x, z, 0.26]); g.use('wood').tint('#8a6238', 0.2, 2.2); const y = deckY(cls, z); g.lathe(x, y, z, [[0.001, 0.62], [0.2, 0.62], [0.26, 0.35], [0.22, 0], [0.001, 0]].reverse(), 9); g.use('iron', '#2a2826').ring(x, y + 0.15, z, 0.245, 0.02, 9, 4).ring(x, y + 0.5, z, 0.235, 0.02, 9, 4); }, coil = (x, z) => { clut.push([x, z, 0.3]); g.use('rope').tint('#8d7753', 0.2, 1); const y = deckY(cls, z); for (let i = 0; i < 4; i++) g.ring(x, y + 0.05 + i * 0.055, z, 0.32 - (i & 1) * 0.05, 0.045, 11, 4); };
   for (let i = 0; i < 4 + gz * 3; i++) { const z = (R() * 0.7 - 0.32) * L, q = R() < 0.5 ? 1 : -1; if (!s.fit.some((m, j) => m && slotKind(cls, j) === 's' && Math.sign(slotPos(cls, j).x) === q && Math.abs(slotPos(cls, j).z - z) < 1.25)) { const x = q * (hullBeam(c, z / L) - 0.52); if (gz && z < -0.355 * L + 2.2) continue; R() < 0.5 ? coil(x, z) : pail(x, z); if (R() < 0.4) pail(x - q * 0.1, z + 0.55); } }
   const ports = (p, k) => { const q = p.side, h = hullAt(cls, p.z / L, 6.55), y = deckY(cls, p.z); g.use('wood', '#050403').box(q * (h[0] - 0.05), y + 0.3, p.z, 0.36, 0.6 * k, 0.72 * k); g.tint(look.trim, 0, 2.8); g.at(q * (h[0] + 0.16), y + 0.38 + 0.6 * k, p.z, 0, 1, 0, q * 0.35).box(q * 0.24, 0, 0, 0.56, 0.06, 0.74 * k); g.at(); };
-  const masts = [];
+  const masts = []; if (s.only) { g.B = {}; g.use('wood'); } // the photo studio wants the part alone
   for (let i = 0; i < slotCount(cls); i++) {
     const m = s.fit[i], p = slotPos(cls, i), y = deckY(cls, p.z), br = s.broken?.[i], kind = slotKind(cls, i);
+    if (!m && s.only) continue;
     if (!m) { if (kind === 'm') { g.use('wood').tint(look.trim, 0, 3); for (const q of [1, -1]) g.box(q * 0.72, y, p.z, 0.14, 0.2, 1.5).box(0, y, p.z + q * 0.7, 1.5, 0.2, 0.14); g.use('wood', '#060403').box(0, y + 0.02, p.z, 1.36, 0.07, 1.3); g.use('wood').tint('#8a6a42', 0, 2); for (let k = -3; k <= 3; k++) g.box(k * 0.19, y + 0.1, p.z, 0.07, 0.06, 1.34).box(0, y + 0.11, p.z + k * 0.19, 1.34, 0.055, 0.07); } continue; }
     if (br && m !== 'mast') { g.use('wood').tint('#5b402a', 0.4, 1.6); for (let k = 0; k < 6; k++) { g.at(p.x * 0.9 + (R() - 0.5) * 0.7, y + k * 0.06, p.z + (R() - 0.5) * 0.9, R() * 6, 1, (R() - 0.5) * 0.5).box(0, 0, 0, 0.16, 0.06, 0.9 + R() * 0.5); } g.at(); continue; }
     const mark = Object.fromEntries(Object.entries(g.B).map(([k, b]) => [k, b.p.length]));
@@ -86,6 +87,7 @@ function hull(s, look, stripe) {
       masts.push({ z: p.z, y, h }); g.tube([[0, y - 0.1, p.z], [0, y + h * 0.56, p.z]], [r, r * 0.82], 10); g.tube([[0, y + h * 0.5, p.z + r * 1.1], [0, y + h, p.z + r * 0.9]], [r * 0.68, r * 0.3], 8); g.tint('#4b3320', 0, 2); g.lathe(0, y + h * 0.545, p.z, [[0.01, 0], [0.5 + gz * 0.13, 0.05], [0.62 + gz * 0.16, 0.16], [0.01, 0.17]], 12); g.use('iron', '#262523'); for (const e of [0.08, 0.2, 0.33]) g.ring(0, y + h * e, p.z, r * (1.02 - e * 0.25), 0.03, 10, 4);
       g.use('rope').tint('#2c241a', 0, 1); const n = 3 + (gz > 1), hb = y + h * 0.54; for (const q of [1, -1]) { const F = (k) => { const z = p.z - 0.15 - k * 0.52, H = hullAt(cls, z / L, 7, 0.05); return [q * H[0], H[1], z]; }; for (let k = 0; k < n; k++) g.bar(F(k), [q * 0.25, hb, p.z - 0.05 * k], 0.032, 0.022, 4); const m2 = Math.round(h * 0.95); for (let j = 1; j < m2; j++) { const e = j / m2, A = F(0), Z = F(n - 1), I = (P, k) => [lerp(P[0], q * 0.25, e), lerp(P[1], hb, e), lerp(P[2], p.z - 0.05 * k, e)]; g.bar(I(A, 0), I(Z, n - 1), 0.014, 0.014, 3); } g.bar([q * (0.6 + gz * 0.15), hb + 0.1, p.z - 0.2], [0, y + h * 0.86, p.z], 0.02, 0.016, 3); const D = F(n + 1.6); g.bar(D, [0, y + h * 0.97, p.z], 0.02, 0.014, 3); } }
   }
+  if (s.only) return { grp: g.group(), masts };
   masts.sort((a, b) => b.z - a.z); g.use('rope').tint('#2c241a', 0, 1); masts.forEach((m, i) => { const f = i ? [0, masts[i - 1].y + 1.2, masts[i - 1].z - 0.2] : null; g.bar([0, m.y + m.h * 0.54, m.z + 0.1], f || [0, B0[1], L * 0.47], 0.03, 0.03, 4); g.bar([0, m.y + m.h * 0.95, m.z + 0.1], i ? [0, masts[i - 1].y + masts[i - 1].h * 0.54, masts[i - 1].z] : tip, 0.022, 0.022, 4); });
   for (const q of [1, -1]) { const p = hullAt(cls, 0.4, 6, 0); g.bar([q * p[0], p[1], p[2]], [0, tip[1] - 0.05, tip[2] - 0.4], 0.018, 0.018, 3); }
   return { grp: g.group({ under: ['hull', 'wood'] }), masts, tip, hz, clut };
@@ -109,13 +111,33 @@ const M4 = new T.Matrix4(), M5 = new T.Matrix4(), Q = new T.Quaternion(), E3 = n
 const TR = (o, x, y, z, ry = 0, sx = 1, sy = sx, sz = sx, rx = 0, rz = 0) => o.compose(P3.set(x, y, z), Q.setFromEuler(E3.set(rx, ry, rz, 'YXZ')), S3.set(sx, sy, sz));
 
 const ANCHOR = (() => { let g; return () => (g ||= new Mesher(8).use('iron', '#1d1c1b').tube(Array.from({ length: 9 }, (_, i) => [Math.cos((i / 8) * TAU) * 0.13, Math.sin((i / 8) * TAU) * 0.13, 0]), 0.03, 5).bar([0, -0.12, 0], [0, -1.7, 0], 0.06).bar([-0.5, -0.3, 0], [0.5, -0.3, 0], 0.05).tube([-1, -0.6, 0, 0.6, 1].map((e) => [0, -1.7 + e * e * 0.45, e * 0.66]), 0.06, 6).build().iron); })();
+const gunModel = () => {
+  const g = new Mesher(3); g.use('wood').tint('#6d3a22', 0, 2.6); for (const q of [1, -1]) g.box(q * 0.24, 0.14, 0.1, 0.12, 0.4, 0.62).box(q * 0.24, 0.14, -0.38, 0.12, 0.26, 0.5).box(q * 0.24, 0.1, -0.12, 0.12, 0.1, 1.05); g.box(0, 0.16, 0.2, 0.5, 0.1, 0.12).box(0, 0.16, -0.5, 0.5, 0.1, 0.12); g.tint('#4b3320', 0, 2); for (const [z, r] of [[0.26, 0.17], [-0.48, 0.14]]) for (const q of [1, -1]) g.bar([q * 0.31, r, z], [q * 0.42, r, z], r, r, 11);
+  g.use('iron', '#2b2c2e'); const B = [[-0.92, 0.02], [-0.88, 0.07], [-0.82, 0.05], [-0.78, 0.17], [-0.7, 0.215], [-0.68, 0.225], [-0.35, 0.195], [-0.33, 0.215], [-0.27, 0.215], [-0.25, 0.185], [0.15, 0.17], [0.17, 0.19], [0.23, 0.185], [0.95, 0.135], [1.0, 0.17], [1.08, 0.175], [1.12, 0.15], [1.12, 0.085], [0.8, 0.075]]; g.tube(B.map(([z]) => [0, 0.62 + z * 0.02, z]), B.map((b) => b[1]), 14, 1.5, false); for (const q of [1, -1]) g.bar([0, 0.6, 0.02], [q * 0.3, 0.6, 0.02], 0.055, 0.055, 7); g.use('rope').tint('#7d6844', 0, 1).tube([[-0.75, 0.42, 1.0], [-0.62, 0.36, 0.1], [-0.3, 0.5, -0.8], [0, 0.6, -0.9], [0.3, 0.5, -0.8], [0.62, 0.36, 0.1], [0.75, 0.42, 1.0]], 0.032, 5); return g;
+};
+const yardModel = () => { const y = new Mesher(4); y.use('wood').tint('#7d5a34', 0, 2).tube([[-0.5, 0, 0], [-0.25, 0, 0], [0, 0, 0], [0.25, 0, 0], [0.5, 0, 0]], [0.45, 0.8, 1, 0.8, 0.45], 8, 1.5); return y; };
+
+// ---- models for the photo studio (shots.js)
+const LONE = { cannon: 6, heavy: 6, armor: 6, mast: 7, hold: 7, quarters: 7, mortar: 7, workshop: 7, chaser: 15, ram: 15 };
+export function partModel(k) {
+  const end = (g) => () => g.traverse((m) => m.geometry?.dispose());
+  if (/^a\d$/.test(k)) { const g = new Mesher(9), ball = (x, y, z, r) => g.use('iron', '#34363a').ball(x, y, z, r, r, r, 18, 12); if (k === 'a0') ball(0, 0, 0, 0.5); else if (k === 'a1') { ball(-0.62, 0, 0.1, 0.36); ball(0.62, 0.1, -0.1, 0.36); g.use('iron', '#5a5650'); for (let i = 0; i < 7; i++) { const f = i / 6 - 0.5; g.ring(f * 0.72, 0.34 - f * f * 1.5, 0, 0.1, 0.028, 10, 5, i & 1 ? 'y' : 'z'); } } else { for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 0.1 + Math.sqrt(i / 26) * 0.52; ball(Math.cos(a) * r, i < 9 ? 0.2 : 0, Math.sin(a) * r, 0.13); } g.use('sail').tint('#a08a62', 0, 1).lathe(-0.1, 0.12, -0.2, [[0.001, 0], [0.36, 0.02], [0.44, 0.3], [0.36, 0.62], [0.14, 0.74], [0.2, 0.92], [0.001, 0.9]], 14); g.use('rope').tint('#6b5636', 0, 1).ring(-0.1, 0.87, -0.2, 0.15, 0.035, 12, 5); } const G = g.group(); return { g: G, yaw: 0.5, up: 0.5, end: end(G) }; }
+  if (/cannon|heavy|chaser/.test(k)) { const G = gunModel().group(); G.scale.set(...{ cannon: [1, 1, 1], heavy: [1.35, 1.25, 1.12], chaser: [0.78, 0.86, 1.3] }[k]); return { g: G, yaw: -0.85, up: 0.3, far: k === 'cannon' ? 1.2 : 1.04, end: end(G) }; }
+  const fit = new Array(slotCount(2)).fill(0), i = LONE[k] ?? 7, tall = k === 'mast'; fit[i] = k; const H = hull({ id: 1, cls: 2, fit, only: 1 }, LOOK[0], '#c9b27a'), G = new T.Group(); G.add(H.grp);
+  if (tall) for (const m of H.masts) for (const [f, w, h] of [[0.53, 1.0, 0.36], [0.78, 0.8, 0.23]]) { const a = new T.Mesh(sailGeo(LOOK[0], '#e8b04a', 0), M.sail); a.position.set(0, m.y + m.h * f, m.z + 0.42); a.scale.set(9 * w, m.h * h, 2.6); G.add(a); }
+  return { g: G, yaw: k === 'armor' ? 1.15 : k === 'ram' ? 0.95 : 0.6, up: tall ? 0.08 : 0.4, end: () => H.grp.traverse((m) => m.geometry?.dispose()) };
+}
+export function shipModel(cls, sk = 0) {
+  const s = { id: 5, cls, fac: 0, color: 0, fit: defaultFit(cls, () => 0.7), broken: [], skin: sk, fl: '' }, v = { tilt: new T.Group() }; Ships.prototype.build.call(null, s, v); const c = CLASSES[cls], G = v.tilt, yd = yardModel().build().wood, gs = gunModel().build();
+  for (const q of v.sails) { if (q.kind === 0) { q.m.scale.set(q.w, q.h, 0.22 + Math.min(q.h, 6) * 0.42); const y = new T.Mesh(yd, M.wood); y.position.copy(q.g.position); y.scale.set(q.w * 1.1, 0.13 + c.g * 0.025, 0.13 + c.g * 0.025); G.add(y); } else if (q.kind === 1) { q.g.rotation.y = Math.PI / 2 - 0.3; q.m.scale.set(q.w, q.h, q.w * 0.16); } else { q.g.rotation.set(-q.lean, 0, 0); q.m.rotation.y = Math.PI / 2; q.m.scale.set(q.w, q.h, q.h * 0.13); } }
+  for (const g of v.guns) for (const [k, q] of Object.entries(gs)) { const m = new T.Mesh(q, M[k]); m.position.set(g.x, g.y, g.z); m.rotation.y = g.r; m.scale.setScalar(g.k); G.add(m); }
+  return { g: G, yaw: 0.95, up: 0.16, far: 1.0, end: () => { v.hull.traverse((m) => m.geometry?.dispose()); v.flag.geometry.dispose(); yd.dispose(); for (const q of Object.values(gs)) q.dispose(); } };
+}
 export class Ships {
   constructor(scene) {
     this.scene = scene; this.V = new Map(); this.glow = []; this.people = new People(scene); this.links = new T.InstancedMesh(new T.TorusGeometry(0.13, 0.035, 5, 10).scale(0.62, 1.5, 1), new T.MeshStandardMaterial({ color: '#2a2724', roughness: 0.55, metalness: 0.7 }), 400); this.links.frustumCulled = false; this.links.castShadow = true; this.links.count = 0; scene.add(this.links); this.sets = {}; this.extra = null;
     const inst = (g, n) => Object.entries(g.build()).map(([k, q]) => { const m = new T.InstancedMesh(q, M[k], n); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.count = 0; scene.add(m); return m; });
-    const g = new Mesher(3); g.use('wood').tint('#6d3a22', 0, 2.6); for (const q of [1, -1]) g.box(q * 0.24, 0.14, 0.1, 0.12, 0.4, 0.62).box(q * 0.24, 0.14, -0.38, 0.12, 0.26, 0.5).box(q * 0.24, 0.1, -0.12, 0.12, 0.1, 1.05); g.box(0, 0.16, 0.2, 0.5, 0.1, 0.12).box(0, 0.16, -0.5, 0.5, 0.1, 0.12); g.tint('#4b3320', 0, 2); for (const [z, r] of [[0.26, 0.17], [-0.48, 0.14]]) for (const q of [1, -1]) g.bar([q * 0.31, r, z], [q * 0.42, r, z], r, r, 11);
-    g.use('iron', '#2b2c2e'); const B = [[-0.92, 0.02], [-0.88, 0.07], [-0.82, 0.05], [-0.78, 0.17], [-0.7, 0.215], [-0.68, 0.225], [-0.35, 0.195], [-0.33, 0.215], [-0.27, 0.215], [-0.25, 0.185], [0.15, 0.17], [0.17, 0.19], [0.23, 0.185], [0.95, 0.135], [1.0, 0.17], [1.08, 0.175], [1.12, 0.15], [1.12, 0.085], [0.8, 0.075]]; g.tube(B.map(([z]) => [0, 0.62 + z * 0.02, z]), B.map((b) => b[1]), 14, 1.5, false); for (const q of [1, -1]) g.bar([0, 0.6, 0.02], [q * 0.3, 0.6, 0.02], 0.055, 0.055, 7); g.use('rope').tint('#7d6844', 0, 1).tube([[-0.75, 0.42, 1.0], [-0.62, 0.36, 0.1], [-0.3, 0.5, -0.8], [0, 0.6, -0.9], [0.3, 0.5, -0.8], [0.62, 0.36, 0.1], [0.75, 0.42, 1.0]], 0.032, 5);
-    this.guns = inst(g, 420); const y = new Mesher(4); y.use('wood').tint('#7d5a34', 0, 2).tube([[-0.5, 0, 0], [-0.25, 0, 0], [0, 0, 0], [0.25, 0, 0], [0.5, 0, 0]], [0.45, 0.8, 1, 0.8, 0.45], 8, 1.5); this.yards = inst(y, 500); this.yards[0].geometry.attributes.uv.array.forEach((v, i, a) => { if (i & 1) a[i] = v * 6; });
+    this.guns = inst(gunModel(), 420); this.yards = inst(yardModel(), 500); this.yards[0].geometry.attributes.uv.array.forEach((v, i, a) => { if (i & 1) a[i] = v * 6; });
   }
   clear() { for (const v of this.V.values()) this.kill(v); this.V.clear(); }
   kill(v) { this.scene.remove(v.grp); v.hull?.traverse((m) => m.geometry?.dispose()); v.flag?.geometry.dispose(); }

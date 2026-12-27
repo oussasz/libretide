@@ -1,16 +1,30 @@
-// The little round chart in the corner. Up is always where the camera looks.
+// The compass in the corner: a round chart in a brass case. Up is always where the camera looks.
+// The case hangs loose: it swings with the ship, shakes with the guns, and can be grabbed with the mouse.
 import { CLASSES, TOWER, FAC_COLOR } from './data.js';
 import { pcol } from './ui.js';
-const R = 640, TAU = Math.PI * 2, LAND = ['#b7a56c', '#e3e6e2', '#6e4b40', '#858b6d', '#aaa873'];
+const TAU = Math.PI * 2, LAND = ['#b7a56c', '#e3e6e2', '#6e4b40', '#858b6d', '#aaa873'];
 
 export class MiniMap {
-  constructor(ui, c) { this.ui = ui; this.c = c; this.g = c.getContext('2d'); this.t = 0; }
+  constructor(ui, box) {
+    this.ui = ui; this.box = box; this.c = box.querySelector('canvas'); this.g = this.c.getContext('2d'); this.t = 0; this.R = 640; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.s = {}; for (const k of ['x', 'y', 'rx', 'ry', 'rz', 'n']) this.s[k] = { p: 0, v: 0 }; let d = null; const mid = () => { const b = box.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2, b.width / 2]; };
+    box.addEventListener('pointerdown', (e) => { if (e.button) return; e.preventDefault(); const [x, y, r] = mid(), l = Math.hypot(e.clientX - x, e.clientY - y); try { box.setPointerCapture(e.pointerId); } catch { /* fine without */ } d = this.d = { x: e.clientX, y: e.clientY, dx: 0, dy: 0, ring: l > r * 0.72, a: Math.atan2(e.clientY - y, e.clientX - x), z: this.s.rz.p, far: 0, turn: 0 }; box.classList.add('held'); });
+    box.addEventListener('pointermove', (e) => { if (!d) return; d.dx = e.clientX - d.x; d.dy = e.clientY - d.y; d.far = Math.max(d.far, Math.hypot(d.dx, d.dy)); if (d.ring) { const [x, y] = mid(), a = Math.atan2(e.clientY - y, e.clientX - x); d.turn += Math.atan2(Math.sin(a - d.a), Math.cos(a - d.a)); d.a = a; } });
+    const up = (e) => { if (!d) return; const tap = d.far < 6 && e.type === 'pointerup'; d = this.d = null; box.classList.remove('held'); if (tap) ui.do('map', []); }; box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
+    box.addEventListener('keydown', (e) => { if (e.key === 'Enter') ui.do('map', []); }); box.addEventListener('wheel', (e) => { e.preventDefault(); this.R = Math.min(1500, Math.max(260, this.R * (e.deltaY > 0 ? 1.15 : 0.87))); }, { passive: false });
+  }
+  swing(V, m, dt) { // loose springs: each one is pulled to where it hangs, overshoots a little and settles
+    const S = this.s, d = this.d, v = V.ships.V.get(m.id), sh = this.calm ? 0 : V.fx.shake, go = this.calm ? 0 : 1, soft = (q) => q / (1 + Math.abs(q) / 110), n = Math.max(1, Math.ceil(dt / 0.012)), h = Math.min(dt, 0.1) / n, k = (q, to, K, D) => { q.v += ((to - q.p) * K - q.v * D) * h; q.p += q.v * h; };
+    if (sh > 0.05) { const j = sh * sh * 90; S.x.v += (Math.random() - 0.5) * j; S.y.v += (Math.random() - 0.5) * j; S.rz.v += (Math.random() - 0.5) * sh * 1.4; S.n.v += (Math.random() - 0.5) * sh * 3; }
+    const yaw = V.yaw, dy = Math.atan2(Math.sin(yaw - (this.yw ?? yaw)), Math.cos(yaw - (this.yw ?? yaw))); this.yw = yaw; S.n.p -= dy * 0.7 * go; S.rz.v += dy * 0.5 * go; // the needle is late when she turns
+    for (let i = 0; i < n; i++) { k(S.x, d && !d.ring ? soft(d.dx) : 0, d ? 260 : 70, d ? 26 : 7); k(S.y, d && !d.ring ? soft(d.dy) : 0, d ? 260 : 70, d ? 26 : 7); k(S.rz, d?.ring ? d.z + d.turn : (d ? S.x.v * 0.0006 : 0), d ? 200 : 26, d ? 24 : 3.4); k(S.rx, ((v?.p || 0) * 1.5 - S.y.v * 0.0009) * go, 46, 4.6); k(S.ry, ((v?.roll || 0) * 1.5 + S.x.v * 0.0009) * go, 46, 4.6); k(S.n, 0, 38, 2.4); }
+    const f = (q, a) => Math.max(-a, Math.min(a, q.p)); this.box.style.transform = `perspective(620px) translate(${S.x.p.toFixed(2)}px,${S.y.p.toFixed(2)}px) rotateX(${f(S.rx, 0.6).toFixed(4)}rad) rotateY(${f(S.ry, 0.6).toFixed(4)}rad)`; this.box.lastChild.style.transform = `rotate(${S.rz.p.toFixed(4)}rad)`; this.box.children[1].style.transform = `translate(${(-f(S.ry, 0.6) * 60).toFixed(1)}px,${(f(S.rx, 0.6) * 60).toFixed(1)}px)`;
+  }
   poly(W, o) { return (o.poly ||= Array.from({ length: 28 }, (_, i) => { const a = (i / 28) * TAU, e = W.edge(o, o.x + Math.sin(a), o.z + Math.cos(a)); return [o.x + Math.sin(a) * e, o.z + Math.cos(a) * e]; })); }
-  draw(S, V, m, goal) {
-    const now = performance.now(); if (now - this.t < 40 || !this.c.clientWidth) return; this.t = now;
+  draw(S, V, m, goal, dt = 0.016) {
+    if (!this.c.clientWidth) return; this.swing(V, m, dt); const R = this.R, now = performance.now(); if (now - this.t < 32 || !this.c.clientWidth) return; this.t = now;
     const D = Math.min(devicePixelRatio || 1, 2), w = Math.round(this.c.clientWidth * D), g = this.g; if (this.c.width !== w) this.c.width = this.c.height = w;
     const h = w / 2, k = h / R, sn = Math.sin(V.yaw), cs = Math.cos(V.yaw), P = (x, z) => { const a = x - m.x, b = z - m.z; return [h + (b * sn - a * cs) * k, h - (a * sn + b * cs) * k]; };
-    const bg = g.createRadialGradient(h, h, h * 0.1, h, h, h); bg.addColorStop(0, '#1d5566'); bg.addColorStop(0.75, '#123b4a'); bg.addColorStop(1, '#0a2430'); g.fillStyle = bg; g.fillRect(0, 0, w, w); g.lineJoin = 'round';
+    const bg = g.createRadialGradient(h, h, h * 0.1, h, h, h); bg.addColorStop(0, '#3b6f78'); bg.addColorStop(0.7, '#23505c'); bg.addColorStop(1, '#0e2c36'); g.fillStyle = bg; g.fillRect(0, 0, w, w); g.lineJoin = 'round';
     g.strokeStyle = 'rgba(214,232,228,.13)'; g.lineWidth = D; for (const r of [0.33, 0.66]) { g.beginPath(); g.arc(h, h, h * r, 0, TAU); g.stroke(); }
     let make = 2; // new outlines are measured a few at a time
     for (const o of S.world.islands) {
@@ -31,6 +45,10 @@ export class MiniMap {
     for (const p of S.players) { if (p.sid === m.id || p.ab) continue; const s = S.ships.get(p.sid), q = s?.vis ? s : p; if (Math.hypot(q.x - m.x, q.z - m.z) < R * 0.95 && s) hull(q.x, q.z, s.rot, 8 * D, pcol(p.c)); else rim(q.x, q.z, pcol(p.c)); }
     { const a = V.cam.fov * 0.0087 * Math.min(1.6, V.w / V.hh), f = g.createRadialGradient(h, h, 0, h, h, h * 0.8); f.addColorStop(0, 'rgba(255,255,255,.2)'); f.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = f; g.beginPath(); g.moveTo(h, h); g.arc(h, h, h * 0.8, -Math.PI / 2 - a, -Math.PI / 2 + a); g.fill(); } // what the camera sees
     hull(m.x, m.z, m.rot, 9 * D, '#fff6df');
-    const n = (t, x, z, c) => { const l = h - 9 * D, a = (z * sn - x * cs) * l, b = -(x * sn + z * cs) * l; g.font = `700 ${11 * D}px Georgia,serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3 * D; g.strokeStyle = 'rgba(6,18,24,.85)'; g.strokeText(t, h + a, h + b); g.fillStyle = c; g.fillText(t, h + a, h + b); }; n('N', 0, -1, '#ffcb5c'); n('E', 1, 0, '#c9d6d2'); n('S', 0, 1, '#c9d6d2'); n('W', -1, 0, '#c9d6d2');
+    // the card: a real compass rose turns with the world, its needle floats over the chart
+    const lab = (t, x, z, c, q) => { const l = h - 10 * D, a = (z * sn - x * cs) * l, b = -(x * sn + z * cs) * l; g.font = `700 ${q * D}px Georgia,serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3 * D; g.strokeStyle = 'rgba(12,20,22,.9)'; g.strokeText(t, h + a, h + b); g.fillStyle = c; g.fillText(t, h + a, h + b); }; lab('N', 0, -1, '#ff9d7a', 14); lab('E', 1, 0, '#e8dcc0', 11); lab('S', 0, 1, '#e8dcc0', 11); lab('W', -1, 0, '#e8dcc0', 11);
+    const dir = Math.atan2(-sn, -cs) + this.s.n.p, l = h * 0.74, w2 = 4.2 * D; g.save(); g.translate(h, h); g.rotate(dir); g.globalAlpha = 0.86; g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 4 * D; g.shadowOffsetY = 2 * D;
+    for (const [q, A, B] of [[-1, '#c8452f', '#8c2416'], [1, '#d9dcd6', '#8f989a']]) for (const e of [-1, 1]) { g.beginPath(); g.moveTo(0, q * l); g.lineTo(e * w2, q * 14 * D); g.lineTo(0, q * 14 * D); g.closePath(); g.fillStyle = e < 0 ? A : B; g.fill(); }
+    g.restore(); void w;
   }
 }
