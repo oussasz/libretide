@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, readdirSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { WebSocket } from '../server/node_modules/ws/wrapper.mjs';
 import { start } from '../server/index.js';
 import { PROTO, decodeSnap } from '../src/wire.js';
@@ -87,4 +88,9 @@ test('house servers are there from the start, and belong to nobody', async (t) =
   const g = await (await fetch(b + '/guest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Anne', av: 31, skin: 2, build: 1, flag: 'dz', draw: '1ABCD' }) })).json(); assert.deepEqual([g.me.av, g.me.skin, g.me.build, g.me.flag, g.me.draw], [31, 2, 1, 'dz', '1ABCD']);
   const bad = await (await fetch(b + '/guest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Bad', av: 999, skin: -1, build: 'x', flag: '../x' }) })).json(); assert.deepEqual([bad.me.av, bad.me.skin, bad.me.build, bad.me.flag], [0, 0, 0, '']);
   const r = await fetch(b + '/seas/OPEN01', { method: 'DELETE', headers: { authorization: 'Bearer ' + g.token } }); assert.equal(r.status, 403);
+});
+test('every file of the game is served, whole', async (t) => {
+  const s = await start({ PORT: '0', DATA: ':memory:', QUIET: '1', LIMITS: '0' }); t.after(() => s.stop());
+  const top = new URL('..', import.meta.url), all = ['index.html', 'style.css', ...['src', 'vendor', 'assets'].flatMap((d) => readdirSync(new URL(d, top), { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && !e.name.endsWith('LICENSE')).map((e) => relative(fileURLToPath(top), join(e.parentPath, e.name))))];
+  for (const f of all) { const r = await fetch(`http://127.0.0.1:${s.port}/${f}`), b = await r.arrayBuffer(); assert.equal(r.status, 200, f); assert.equal(b.byteLength, statSync(new URL(f, top)).size, f); }
 });

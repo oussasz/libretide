@@ -84,7 +84,7 @@ export function start(env = process.env) {
   const read = (q) => new Promise((ok, no) => { let s = ''; q.setEncoding('utf8'); q.on('data', (c) => { s += c; if (s.length > 4096) { no({ s: 413, m: 'Too long.' }); q.destroy(); } }); q.on('end', () => { try { const v = s ? JSON.parse(s) : {}; ok(v && typeof v === 'object' && !Array.isArray(v) ? v : {}); } catch { no({ s: 400, m: 'Not readable.' }); } }); q.on('error', no); });
 
   // ---------------------------------------------------------------- the page itself
-  const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.mp3': 'audio/mpeg', '.txt': 'text/plain; charset=utf-8' };
+  const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.bin': 'application/octet-stream', '.mp3': 'audio/mpeg', '.txt': 'text/plain; charset=utf-8' };
   const file = (q, s, path) => {
     const p = path === '/' ? '/index.html' : path, full = normalize(join(ROOT, p)); if (!/^\/(index\.html|style\.css|(src|vendor|assets)\/[\w./-]+)$/.test(p) || p.includes('..') || !TYPE[extname(p)]) { s.writeHead(404, { 'content-type': 'text/plain' }); return s.end('Not here'); }
     let st; try { st = statSync(full); } catch { st = null; } if (!st?.isFile()) { s.writeHead(404, { 'content-type': 'text/plain' }); return s.end('Not here'); }
