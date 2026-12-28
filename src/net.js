@@ -2,6 +2,7 @@
 import { World, lerp, lerpAngle, clamp, weather } from './core.js';
 import { Sim, STEP } from './sim.js';
 import { shipStats, stepShip, clash, CLASSES, TOWER } from './data.js';
+import { Land, FT, walker, stepWalker } from './land.js';
 import { encodeSnap, decodeSnap, welcome, captains, newsFor, PROTO } from './wire.js';
 
 const PREFIX = 'blacktide-v2-';
@@ -25,7 +26,7 @@ export const store = {
 };
 
 class Session {
-  constructor() { this.ships = new Map(); this.mons = new Map(); this.items = new Map(); this.time = 0; this.me = null; this.story = null; this.players = []; this.board = []; this.evn = null; this.listeners = []; this.input = {}; this.status = 'off'; }
+  constructor() { this.ships = new Map(); this.mons = new Map(); this.items = new Map(); this.time = 0; this.me = null; this.story = null; this.players = []; this.board = []; this.evn = null; this.listeners = []; this.input = {}; this.status = 'off'; this.walk = new Map(); this.mine = null; this.isV = {}; }
   on(f) { this.listeners.push(f); }
   fire(e) { for (const f of this.listeners) f(e); }
   get mael() { return this.story && (this.story.step === 6 || this.story.step === 7) ? 1 : 0; }
@@ -39,6 +40,10 @@ class Session {
     else if (e.k === 'm-') this.mons.delete(e.id);
     else if (e.k === 'i+') this.items.set(v.id, v);
     else if (e.k === 'i-') this.items.delete(e.id);
+    else if (e.k === 'w+') { const w = { x: 0, y: 0, z: 0, rot: 0, vx: 0, vy: 0, vz: 0, st: FT.LEAVE, t: 0, act: 0, buf: [], vis: false, ...v }; this.walk.set(v.id, w); if (v.pid === this.pid) this.mine = w; }
+    else if (e.k === 'w-') { this.walk.delete(e.id); if (this.mine?.id === e.id) { this.mine = null; this.step1 = null; } }
+    else if (e.k === 'isl') { if (!this.host) this.land.S[e.id] = e.s; this.isV[e.id] = (this.isV[e.id] || 0) + 1; }
+    else if (e.k === 'cut') { if (!this.host) ((this.land.S[e.id] ||= { by: '', b: [], cut: {} }).cut)[e.i] = e.t; this.isV[e.id] = (this.isV[e.id] || 0) + 1; }
     else if (e.k === 'story') this.story = e.s;
     else if (e.k === 'ev') this.evn = e.s;
   }
@@ -49,7 +54,7 @@ class Session {
 export class HostSession extends Session {
   constructor(save, me) {
     super(); this.host = true; this.save = save; this.code = save.id; this.seed = save.seed; this.pid = me.pid; this.links = new Map();
-    this.sim = new Sim(save); this.world = this.sim.world; this.acc = 0; this.last = performance.now(); this.snapT = this.meT = this.plT = 0; this.saveT = this.bakT = 0;
+    this.sim = new Sim(save); this.world = this.sim.world; this.land = this.sim.land; this.acc = 0; this.last = performance.now(); this.snapT = this.meT = this.plT = 0; this.saveT = this.bakT = 0;
     this.story = this.sim.storyState(); this.p = this.sim.addPlayer(me.pid, me.name, me.color, me); this.boot = false;
     // a worker keeps the world alive while the tab is hidden
     try { this.tick = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'], { type: 'text/javascript' }))); this.tick.onmessage = () => this.pump(); } catch { this.iv = setInterval(() => this.pump(), 33); }
@@ -90,7 +95,7 @@ export class HostSession extends Session {
   cmd(...c) { this.sim.cmd(this.pid, c); }
   flush() {
     const E = this.sim.ev; if (!E.length) return; this.sim.ev = [];
-    for (const l of this.links.values()) { if (!l.pid) continue; const s = this.sim.players.get(l.pid)?.ship; const L = newsFor(E, l.pid, s); if (L.length) l.send(JSON.stringify({ k: 'ev', l: L })); }
+    for (const l of this.links.values()) { if (!l.pid) continue; const q = this.sim.players.get(l.pid), s = q?.foot || q?.ship; const L = newsFor(E, l.pid, s); if (L.length) l.send(JSON.stringify({ k: 'ev', l: L })); }
     for (const e of E) if (!e.to || e.to === this.pid) this.handle(e);
   }
   pump() {
@@ -108,6 +113,7 @@ export class HostSession extends Session {
     this.pump(); const a = clamp(this.acc / STEP, 0, 1); this.time = this.sim.t - STEP + this.acc; if (!this.me) this.me = this.sim.priv(this.p);
     for (const s of this.sim.ships.values()) { const v = this.ships.get(s.id); if (!v) continue; const jump = Math.abs(s.x - s.px) + Math.abs(s.z - s.pz) > 12; v.x = jump ? s.x : lerp(s.px, s.x, a); v.z = jump ? s.z : lerp(s.pz, s.z, a); v.rot = lerpAngle(s.prot, s.rot, a); v.vx = s.vx; v.vz = s.vz; v.w = s.w; v.sail = s.sail; v.ank = s.ank; v.ch = s.ch; v.turn = s.turn; v.hull = s.hull / s.max; v.rig = s.rig; v.crew = s.crew; v.white = !!s.white; v.dead = !!s.dead; v.fixing = s.fixing; v.safe = s.safe > 0; v.vis = true; }
     for (const m of this.sim.mons.values()) { const v = this.mons.get(m.id); if (!v) continue; v.x = lerp(m.px, m.x, a); v.z = lerp(m.pz, m.z, a); v.rot = lerpAngle(m.prot, m.rot, a); v.st = m.st; v.hp = m.hp / m.max; v.vis = true; }
+    for (const p of this.sim.players.values()) { const w = p.foot, v = w && this.walk.get(w.id); if (!v) continue; const j = Math.hypot(w.x - w.px, w.z - w.pz) > 3; v.x = j ? w.x : lerp(w.px, w.x, a); v.y = j ? w.y : lerp(w.py, w.y, a); v.z = j ? w.z : lerp(w.pz, w.z, a); v.rot = lerpAngle(w.prot, w.rot, a); v.vx = w.vx; v.vy = w.vy; v.vz = w.vz; v.st = w.st; v.t = w.t; v.act = w.act | 0; v.T = w.T; v.vis = true; }
   }
   close() { this.persist(); this.closed = true; removeEventListener('pagehide', this.bye); clearTimeout(this.rt); for (const l of [...this.links.values()]) { try { l.send(JSON.stringify({ k: 'sv', g: this.sim.save() })); l.send('{"k":"end"}'); } catch { /* gone */ } } setTimeout(() => { this.bc?.close(); this.peer?.destroy(); }, 200); this.tick?.terminate(); clearInterval(this.iv); }
 }
@@ -131,10 +137,10 @@ export class GuestSession extends Session {
     });
   }
   welcome(d) {
-    this.seed = d.seed; this.worldName = d.name; this.world = new World(d.seed); this.story = d.story; this.me = d.me; this.time = d.t; this.off = d.t - performance.now() / 1000; this.status = 'online';
-    for (const m of d.ships) this.apply({ k: 's+', m }); for (const m of d.mons) this.apply({ k: 'm+', m }); for (const m of d.items) this.items.set(m.id, m); this.heard = performance.now(); this.pend = []; if (d.fresh) this.pend.push({ k: 'dlg', id: d.story.step === 0 ? 'intro' : 'late' });
+    this.seed = d.seed; this.worldName = d.name; this.world = new World(d.seed); this.land = new Land(this.world); this.land.S = d.isl || {}; this.story = d.story; this.me = d.me; this.time = d.t; this.off = d.t - performance.now() / 1000; this.status = 'online';
+    for (const m of d.ships) this.apply({ k: 's+', m }); for (const m of d.mons) this.apply({ k: 'm+', m }); for (const m of d.items) this.items.set(m.id, m); for (const m of d.walk || []) this.apply({ k: 'w+', m }); this.heard = performance.now(); this.pend = []; if (d.fresh) this.pend.push({ k: 'dlg', id: d.story.step === 0 ? 'intro' : 'late' });
     // looking at another tab: drop the sails, stay aboard
-    try { this.tick = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),1500)'], { type: 'text/javascript' }))); this.tick.onmessage = () => { if (this.closed || performance.now() - this.inT < 1200) return; this.link?.send(JSON.stringify({ k: 'in', i: { ...this.input, turn: 0, sail: 0, fire: 0, mort: 0, run: 0 } })); if (performance.now() - this.heard > 20000) this.lost(); }; } catch { /* timers will do */ }
+    try { this.tick = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),1500)'], { type: 'text/javascript' }))); this.tick.onmessage = () => { if (this.closed || performance.now() - this.inT < 1200) return; this.link?.send(JSON.stringify({ k: 'in', i: { ...this.input, turn: 0, sail: 0, fire: 0, mort: 0, run: 0, wx: 0, wz: 0 } })); if (performance.now() - this.heard > 20000) this.lost(); }; } catch { /* timers will do */ }
   }
   lost() { if (this.closed) return; this.closed = true; this.tick?.terminate(); this.fire({ k: 'lost' }); }
   recv(d) {
@@ -146,8 +152,24 @@ export class GuestSession extends Session {
     this.heard = performance.now(); const s = decodeSnap(b), now = performance.now() / 1000, o = s.t - now; this.off = this.off === null || Math.abs(o - this.off) > 1 ? o : lerp(this.off, o, o > this.off ? 0.2 : 0.03); this.snapN = (this.snapN || 0) + 1;
     for (const q of s.S) { const v = this.ships.get(q.id); if (!v) continue; q.t = s.t; v.buf.push(q); if (v.buf.length > 12) v.buf.shift(); v.seen = this.snapN; Object.assign(v, { sail: q.sail, turn: q.turn, hull: q.hull, rig: q.rig, crew: q.crew, white: q.white, dead: q.dead, fixing: q.fixing, safe: q.safe, ank: q.ank }); }
     for (const q of s.M) { const v = this.mons.get(q.id); if (!v) continue; q.t = s.t; v.buf.push(q); if (v.buf.length > 12) v.buf.shift(); v.seen = this.snapN; v.st = q.st; v.hp = q.hp; }
+    for (const q of s.W) { const v = this.walk.get(q.id); if (!v) continue; q.t0 = q.t; q.t = s.t; v.buf.push(q); if (v.buf.length > 12) v.buf.shift(); v.seen = this.snapN; if (v === this.mine) this.agree(q); }
     const P = this.pred, m = this.my, q = m && m.buf.at(-1);
     if (P && q && q.t === s.t) { const L = this.rtt * 0.5 + 0.03, x = q.x + q.vx * L, z = q.z + q.vz * L; const e = Math.hypot(x - P.x, z - P.z); if (e > 22 || P.cls !== m.cls) this.pred = null; else { const k = e > 6 ? 0.25 : 0.1; P.x = lerp(P.x, x, k); P.z = lerp(P.z, z, k); P.rot = lerpAngle(P.rot, q.rot + q.w * L, k); P.vx = lerp(P.vx, q.vx, 0.12); P.vz = lerp(P.vz, q.vz, 0.12); P.w = lerp(P.w, q.w, 0.1); } }
+  }
+  // Your own captain moves at once; the server's word arrives a moment later and is compared with where he was back then.
+  agree(q) {
+    const P = this.step1, now = performance.now() / 1000; if (q.st === FT.LEAVE || q.st === FT.BOARD) { this.step1 = null; return; } if (!P) { this.adopt(q); return; }
+    const then = now - this.rtt - 0.04, H = P.H; while (H.length > 1 && H[1][0] <= then) H.shift(); const h = H[0], still = Math.hypot(this.input.wx || 0, this.input.wz || 0) < 0.3; if (!h) return;
+    if (q.st === FT.WORK && P.st === FT.WALK && still) { P.st = FT.WORK; P.t = q.t0; P.act = q.act; P.rot = P.prot = q.rot; } else if (q.st !== FT.WORK && P.st === FT.WORK && P.t > 0.5) { P.st = FT.WALK; P.t = 0; }
+    const ex = q.x - h[1], ey = q.y - h[2], ez = q.z - h[3], e = Math.hypot(ex, ey, ez); P.bad = q.st !== h[4] || e > 1.6 ? (P.bad || 0) + 1 : 0; if (e > 6 || P.bad > 9) { this.adopt(q); return; }
+    if (e > 0.04) { const k = e > 1 ? 0.3 : 0.14, y = P.st === FT.WALK || P.st === FT.SWIM ? 0 : ey * k; P.x += ex * k; P.y += y; P.z += ez * k; P.px += ex * k; P.py += y; P.pz += ez * k; P.ox -= ex * k; P.oy -= y; P.oz -= ez * k; for (const a of H) { a[1] += ex * k; a[2] += y; a[3] += ez * k; } }
+  }
+  adopt(q) { const v = this.mine, w = walker(q.id, this.pid, q.x, q.y, q.z, q.rot); Object.assign(w, { vx: q.vx, vy: q.vy, vz: q.vz, st: q.st === FT.PULL ? FT.WALK : q.st, t: q.t0, act: q.act, nx: Math.sin(q.rot), nz: Math.cos(q.rot), jn: this.input.j | 0, H: [], ox: v.x - q.x, oy: v.y - q.y, oz: v.z - q.z }); if (Math.hypot(w.ox, w.oy, w.oz) > 12) w.ox = w.oy = w.oz = 0; this.step1 = w; this.wacc = 0; }
+  stroll(dt, rt) {
+    for (const v of this.walk.values()) { v.vis = v.seen >= this.snapN - 6 && this.sample(v, rt); if (!v.vis) continue; const B = v.buf; let i = B.length - 1; while (i > 0 && B[i - 1].t > rt) i--; const b = B[i], a = B[i - 1]; v.y = a && b.t > rt ? lerp(a.y, b.y, clamp((rt - a.t) / (b.t - a.t || 1), 0, 1)) : b.y; v.vy = b.vy; v.act = b.act; const c = a && b.t > rt + 0.04 && b.st !== a.st ? a : b; v.st = c.st; v.t = c.t0 + Math.max(0, rt - c.t); }
+    const w = this.step1, v = this.mine; if (!w || !v) return; this.wacc = Math.min(0.3, this.wacc + dt); const near = [...this.ships.values()].filter((s) => s.vis && !s.dead && Math.abs(s.x - w.x) < 40 && Math.abs(s.z - w.z) < 40);
+    while (this.wacc >= STEP) { this.wacc -= STEP; w.px = w.x; w.py = w.y; w.pz = w.z; w.prot = w.rot; stepWalker(w, this.input, this.land, STEP, near); w.H.push([performance.now() / 1000 - this.wacc, w.x, w.y, w.z, w.st]); if (w.H.length > 60) w.H.shift(); }
+    const a = this.wacc / STEP, k = Math.exp(-dt * 7); w.ox *= k; w.oy *= k; w.oz *= k; v.x = lerp(w.px, w.x, a) + w.ox; v.y = lerp(w.py, w.y, a) + w.oy; v.z = lerp(w.pz, w.z, a) + w.oz; v.rot = lerpAngle(w.prot, w.rot, a); v.vx = w.vx; v.vy = w.vy; v.vz = w.vz; v.st = w.st; v.t = w.t; v.act = w.act | 0; v.T = w.T; v.vis = true;
   }
   cmd(...c) { this.link?.send(JSON.stringify({ k: 'cmd', c })); }
   sample(v, t) {
@@ -160,8 +182,8 @@ export class GuestSession extends Session {
     const now = performance.now(), dt = Math.min(0.2, (now - this.last) / 1000); this.last = now; if (this.pend) { const L = this.pend; this.pend = null; setTimeout(() => L.forEach((e) => this.fire(e)), 60); }
     if (this.closed) return; this.time = now / 1000 + this.off; const rt = this.time - 0.14;
     for (const v of this.ships.values()) v.vis = v.seen >= this.snapN - 6 && this.sample(v, rt); for (const v of this.mons.values()) v.vis = v.seen >= this.snapN - 6 && this.sample(v, rt);
-    const m = this.my;
-    if (m && this.me.helm && !this.me.auto && !m.dead && m.buf.length && m.st) {
+    this.stroll(dt, rt); const m = this.my;
+    if (m && !this.mine && this.me.helm && !this.me.auto && !m.dead && m.buf.length && m.st) {
       let P = this.pred; if (!P) { const q = m.buf.at(-1); P = this.pred = { cls: m.cls, x: q.x, z: q.z, rot: q.rot, vx: q.vx, vz: q.vz, w: q.w, rig: 1, slow: 1, px: q.x, pz: q.z, prot: q.rot }; }
       P.rig = m.rig; P.fast = this.me.fast || 1; this.pacc += dt; const e = this.env(P.x, P.z), L = [...this.ships.values()].filter((o) => o !== m && o.vis && !o.dead && o.cls !== TOWER && Math.abs(o.x - P.x) < 50 && Math.abs(o.z - P.z) < 50); // the same shove the server will feel
       while (this.pacc >= STEP) { this.pacc -= STEP; P.px = P.x; P.pz = P.z; P.prot = P.rot; stepShip(P, { turn: this.input.turn || 0, sail: this.input.anc ? 0 : this.input.sail || 0, ank: this.input.anc }, m.st, e, this.world, STEP); for (const o of L) clash(P, { cls: o.cls, x: o.x, z: o.z, rot: o.rot, vx: o.vx || 0, vz: o.vz || 0, w: o.w || 0 }); }

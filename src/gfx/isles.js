@@ -5,8 +5,11 @@ import { M, TEX, dress } from './mats.js';
 import { flagGeo, waveFlag, flagMat, bannerMat } from './flags.js';
 import { sponsors } from '../sponsors.js';
 import { lookOf, POSE, STRIDE } from './people.js';
-import { clamp, noise, smooth, fbm, mulberry } from '../core.js';
-export { flagGeo, waveFlag };
+import { clamp, noise, smooth, mulberry } from '../core.js';
+import { COLORS } from '../data.js';
+import { Land, PL, BUILD, lmSpot } from '../land.js';
+import { raise, frame, pole } from './works.js';
+export { flagGeo, waveFlag, lmSpot };
 
 // sand, ground, rock tints; g = ground picture (0 undergrowth, 1 sand-like: snow or ash)
 const PAL = [
@@ -22,9 +25,9 @@ const ground = (b) => TM[b] ||= dress(new T.MeshStandardMaterial({ roughness: 0.
   rough: 'totalEmissiveRadiance += vec3(5.0, 1.15, 0.12) * vSp.w * (0.35 + 0.9 * smoothstep(0.16, 0.05, lr_));',
 });
 
-function terrain(w, o) {
-  const cs = o.rock ? clamp(o.r / 7, 0.7, 1.6) : clamp(o.r / 26, 1.5, 3), R = o.r * 1.16 + 12, n = Math.ceil((R * 2) / cs), m = n + 1, P = new Float32Array(m * m * 3), Sp = new Float32Array(m * m * 4), E = new Float32Array(m * m), ix = [];
-  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const q = j * m + i, x = o.x - R + i * cs, z = o.z - R + j * cs, e = (E[q] = w.edge(o, x, z) - Math.hypot(x - o.x, z - o.z)); let h = w.height(o, x, z); if (e > 0 && o.cap === undefined) h += (fbm(x / 7, z / 7, o.seed + 2) - 0.5) * Math.min(e * 0.35, o.rock ? o.r * 0.32 : 2.2); P[q * 3] = x - o.x; P[q * 3 + 1] = h; P[q * 3 + 2] = z - o.z; }
+function terrain(L, o) {
+  const { cs, R, n, m, H, E } = L.grid(o), P = new Float32Array(m * m * 3), Sp = new Float32Array(m * m * 4), ix = [];
+  for (let q = 0; q < m * m; q++) { P[q * 3] = (q % m) * cs - R; P[q * 3 + 1] = H[q]; P[q * 3 + 2] = Math.floor(q / m) * cs - R; }
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * m + i, b = a + 1, c = a + m, d = c + 1; if (Math.max(E[a], E[b], E[c], E[d]) < -17) continue; (i + j) & 1 ? ix.push(a, c, b, b, c, d) : ix.push(a, c, d, a, d, b); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setIndex(ix); g.computeVertexNormals(); const N = g.attributes.normal.array;
   for (let q = 0; q < m * m; q++) { const x = P[q * 3], h = P[q * 3 + 1], z = P[q * 3 + 2], ny = N[q * 3 + 1], v = noise(x / 9 + 50, z / 9, o.seed + 3), d = Math.hypot(x, z) / o.r; let gr = smooth(1.3 + v * 1.6, 2.6 + v * 1.8, h), ro = smooth(0.86, 0.68, ny + (v - 0.5) * 0.12), lava = 0, ao = 0.86 + v * 0.22; if (o.rock) { ro = o.biome === 1 ? 0 : 1; gr = o.biome === 1 ? 1 : 0; if (o.biome === 1) { gr = smooth(-0.6, 0.6, h); ro = smooth(0.7, 0.4, ny) * 0.7; } } if (o.cap === 5 && d < 0.2) { lava = smooth(0.17, 0.1, d) + smooth(0.62, 0.75, noise(x / 3, z / 3, 4)) * 0.3; ro = 1; } if (h < -0.5 && !o.rock) { gr = 0; ro *= 0.3; } Sp[q * 4] = ao; Sp[q * 4 + 1] = gr; Sp[q * 4 + 2] = ro; Sp[q * 4 + 3] = lava; }
@@ -35,7 +38,7 @@ const up = [0, 1, 0];
 function card(g, c, ax, ay, w, h, sw, n) { // a leaf picture: c = foot, ay = direction to the tip, ax = across
   const a = [c[0] - ax[0] * w, c[1] - ax[1] * w, c[2] - ax[2] * w], b = [c[0] + ax[0] * w, c[1] + ax[1] * w, c[2] + ax[2] * w], d = [ay[0] * h, ay[1] * h, ay[2] * h], C = [b[0] + d[0], b[1] + d[1], b[2] + d[2]], D = [a[0] + d[0], a[1] + d[1], a[2] + d[2]]; g.put(a, n, [0, 0], sw * 0.4); g.put(b, n, [1, 0], sw * 0.4); g.put(C, n, [1, 1], sw); g.put(a, n, [0, 0], sw * 0.4); g.put(C, n, [1, 1], sw); g.put(D, n, [0, 1], sw);
 }
-const trunk = (g, pts, r, hex, j = 0.2) => { g.use('wood').tint(hex, j, 2); g.tube(pts, r, 6, 1.4, false); };
+const trunk = (g, pts, r, hex, j = 0.2) => { g.use('bark').tint(hex, j, 3.4); const [a, b] = pts; g.tube([a, [a[0] + (b[0] - a[0]) * 0.18, a[1] + (b[1] - a[1]) * 0.24, a[2] + (b[2] - a[2]) * 0.18], ...pts.slice(1)], [r[0] * 1.45, r[0], ...r.slice(1)], 8, 1.4, false); }; // wider where it meets the ground
 function palm(g, h) {
   const R = g.R, b = (R() - 0.5) * h * 0.55, c = (R() - 0.5) * h * 0.55; trunk(g, [[0, -0.5, 0], [b * 0.12, h * 0.33, c * 0.12], [b * 0.45, h * 0.68, c * 0.45], [b, h, c]], [0.26, 0.18, 0.15, 0.13], '#7d6a50'); g.use('palm'); const n = 11 + ((R() * 4) | 0), a0 = R() * 6;
   for (let i = 0; i < n; i++) { const a = a0 + (i / n) * 6.283 * 1.62, s = Math.sin(a), q = Math.cos(a), L = h * (0.46 + R() * 0.16), W = L * 0.36, lift = 0.75 - (i / n) * 1.05, S = 4, P = []; for (let k = 0; k <= S; k++) { const e = k / S, r = L * (e - e * e * 0.12), y = h + 0.1 + L * (lift * e * 0.55 - e * e * (0.5 + (i / n) * 0.35)); P.push([b + s * r, y, c + q * r, e]); } g.k.setRGB(0.7 + R() * 0.35, 0.72 + R() * 0.2, 0.45 + R() * 0.25);
@@ -48,23 +51,17 @@ function leafy(g, h, k = [1, 1, 1], n = 20, r = 0.42) {
 function bush(g, r, k) { const R = g.R; g.use('leaf'); for (let i = 0; i < 5; i++) { const a = i * 2.4, q = i ? 0.55 : 0, x = Math.sin(a) * r * q, z = Math.cos(a) * r * q, t = R() * 6, s = r * (0.7 + R() * 0.3), ax = [Math.cos(t), (R() - 0.5) * 0.3, Math.sin(t)], ay = [-Math.sin(t), 0.25, Math.cos(t)], sh = 0.42 + R() * 0.25; g.k.setRGB(k[0] * sh, k[1] * sh, k[2] * sh); card(g, [x - ay[0] * s, r * 0.35 + (i ? 0 : r * 0.3) - ay[1] * s, z - ay[2] * s], ax, ay, s, s * 2, 0.12, [x / r * 0.6, 0.8, z / r * 0.6]); } }
 function spruce(g, h, k = [1, 1, 1]) { const R = g.R; trunk(g, [[0, -0.6, 0], [0, h * 0.95, 0]], [0.24, 0.04], '#4a3a2e'); g.use('spruce'); for (let l = 0; l < 7; l++) { const e = l / 6, y = h * (0.14 + e * 0.76), L = h * (0.36 - e * 0.28), n = 8 - Math.round(e * 3), a0 = R() * 6; for (let i = 0; i < n; i++) { const a = a0 + (i / n) * 6.283, s = Math.sin(a), c = Math.cos(a), sh = 0.7 + e * 0.4 + R() * 0.15; g.k.setRGB(k[0] * sh, k[1] * sh, k[2] * sh); card(g, [0, y, 0], [c, 0, -s], [s * 0.93, -0.32 + e * 0.35, c * 0.93], L * 0.5, L * 1.05, 0.12, [s * 0.5, 0.85, c * 0.5]); } } }
 function dead(g, h, hex = '#3a332e') { const R = g.R; trunk(g, [[0, -0.5, 0], [(R() - 0.5) * 0.5, h * 0.45, (R() - 0.5) * 0.5], [(R() - 0.5) * h * 0.25, h, (R() - 0.5) * h * 0.25]], [0.28, 0.17, 0.03], hex, 0.3); for (let i = 0; i < 6; i++) { const a = R() * 6.3, y = h * (0.3 + R() * 0.5), l = h * (0.2 + R() * 0.25), s = Math.sin(a), c = Math.cos(a); g.tube([[0, y, 0], [s * l * 0.5, y + l * 0.25, c * l * 0.5], [s * l, y + l * (0.4 + R() * 0.4), c * l]], [0.1, 0.06, 0.015], 4, 1.4, false); } }
-function boulder(g, r, k) { const s = (g.R() * 1e4) | 0, sy = 0.65 + g.R() * 0.5; g.use('rock'); g.k.setRGB(...k); g.grid(11, 7, (u, w) => { const a = -u * 6.2832, b = (w - 0.5) * Math.PI, c = Math.cos(b), x = Math.cos(a) * c, y = Math.sin(b), z = Math.sin(a) * c, q0 = noise(x * 1.7 + 9, z * 1.7 + y * 2.1 + 9, s), n = 0.42 + 0.95 * Math.round(q0 * 5) / 5 * 0.55 + 0.5 * q0; return [x * r * n, y * r * n * sy, z * r * n]; }, (u, w) => [u * r * 1.2, w * r * 0.7]); }
+export function boulder(g, r, k, sy = 0.65 + g.R() * 0.5) { const s = (g.R() * 1e4) | 0; g.use('rock'); g.k.setRGB(...k); g.grid(11, 7, (u, w) => { const a = -u * 6.2832, b = (w - 0.5) * Math.PI, c = Math.cos(b), x = Math.cos(a) * c, y = Math.sin(b), z = Math.sin(a) * c, q0 = noise(x * 1.7 + 9, z * 1.7 + y * 2.1 + 9, s), n = 0.42 + 0.95 * Math.round(q0 * 5) / 5 * 0.55 + 0.5 * q0; return [x * r * n, y * r * n * sy, z * r * n]; }, (u, w) => [u * r * 1.2, w * r * 0.7]); }
 
-function plants(g, w, o) {
-  const B = o.biome, R = g.R, cap = o.cap !== undefined, D = cap && w.dock(o), P = PAL[B], n = o.rock ? 0 : Math.min(250, Math.round(o.r * o.r * 0.085 * [1, 0.7, 0.4, 0.8, 1][B])), rk = P.r;
-  for (let i = 0, k = 0; k < n && i < n * 6; i++) {
-    const a = R() * 6.283, d = Math.sqrt(R()) * o.r * 1.1, x = o.x + Math.sin(a) * d, z = o.z + Math.cos(a) * d, h = w.height(o, x, z), nn = noise(x / 16, z / 16, o.seed + 6); if (h < 1.1 || (h > 1.9 && nn < 0.36)) continue;
-    if (cap && Math.hypot(x - D.tx, z - D.tz) < 27) continue; if (o.at && Math.hypot(x - o.x - o.at.x, z - o.z - o.at.z) < o.at.r) continue; if (o.cap === 5 && d < o.r * 0.34) continue;
-    k++; g.at(x - o.x, h - 0.1, z - o.z, R() * 6.3, 0.8 + R() * 0.55); const q = R();
-    if (B === 0) h < 3.2 ? (q < 0.75 ? palm(g, 6.5 + R() * 3) : bush(g, 1.3, [1, 1, 0.8])) : q < 0.5 ? leafy(g, 6.5) : q < 0.72 ? palm(g, 7.5 + R() * 2.5) : q < 0.93 ? bush(g, 1.7, [0.9, 1, 0.8]) : boulder(g, 1.2, rk);
-    else if (B === 1) q < 0.82 ? spruce(g, 7.5) : boulder(g, 1.5, [1.1, 1.2, 1.35]); else if (B === 2) q < 0.55 ? dead(g, 5.5, '#1f1a18') : boulder(g, 1.6, [0.2, 0.18, 0.18]);
-    else if (B === 3) q < 0.42 ? leafy(g, 7, [0.62, 0.66, 0.5], 16) : q < 0.68 ? dead(g, 6.5, '#4c463c') : q < 0.88 ? bush(g, 1.4, [0.6, 0.66, 0.45]) : boulder(g, 1.4, rk); else q < 0.6 ? leafy(g, 7, [0.75, 0.85, 0.7]) : q < 0.8 ? bush(g, 1.5, [0.75, 0.85, 0.65]) : boulder(g, 1.5, rk);
-  }
-  for (let i = 0, m = o.rock ? 4 : 12; i < m; i++) { const a = R() * 6.283, x = Math.sin(a), z = Math.cos(a), e = w.edge(o, o.x + x * 9, o.z + z * 9) + R() * 3.4 - 0.4; if (cap && Math.hypot(o.x + x * e - D.x, o.z + z * e - D.z) < 24) continue; g.at(x * e, -0.75, z * e, R() * 6, 0.6 + R() * 0.8); boulder(g, 1.7, B === 1 ? [1.1, 1.2, 1.35] : rk); }
-  g.at();
+const BUSH = [, [1, 1, 0.8], [0.9, 1, 0.8], [0.6, 0.66, 0.45], [0.75, 0.85, 0.65]], LEAF = { 3: [0.62, 0.66, 0.5], 4: [0.75, 0.85, 0.7] }, ROCK = { 1: [1.1, 1.2, 1.35], 2: [0.2, 0.18, 0.18] };
+function plant(g, p, B) { // the same tree every time, so it can be drawn again on its own when it falls
+  g.R = mulberry(p.seed); const h = p.h; if (p.k === PL.PALM) palm(g, h); else if (p.k === PL.LEAFY) leafy(g, h, LEAF[p.c], p.c === 3 ? 16 : 20); else if (p.k === PL.BUSH) bush(g, h, BUSH[p.c]); else if (p.k === PL.SPRUCE) spruce(g, h); else if (p.k === PL.DEAD) dead(g, h, p.c === 3 ? '#4c463c' : '#1f1a18'); else boulder(g, h, ROCK[p.c] || PAL[B].r, p.sy);
+}
+function plants(g, L, o) { // returns, for each plant, which part of the picture is his
+  const at = [], R = g.R; for (const p of L.plants(o).l) { const a = {}; for (const k in g.B) a[k] = g.B[k].p.length; g.at(p.x - o.x, p.y, p.z - o.z, p.a, p.s); plant(g, p, o.biome); at.push(Object.keys(g.B).filter((k) => g.B[k].p.length > (a[k] || 0)).map((k) => [k, a[k] || 0, g.B[k].p.length])); } g.R = R; g.at(); return at;
 }
 
-function house(g, W, H, Q, wall, roof, k) {
+export function house(g, W, H, Q, wall, roof, k) {
   g.use('stone'); g.k.setRGB(...wall); g.box(0, -1, 0, W, H + 1, Q, 3.2); const r = W * 0.46, o = 0.5; for (const s of [1, -1]) g.tri([-W / 2 * s, H, (Q / 2) * s], [(W / 2) * s, H, (Q / 2) * s], [0, H + r * 0.93, (Q / 2) * s], [[0, 0], [W / 3.2, 0], [W / 6.4, r / 3.2]]);
   g.use('roof'); g.k.setRGB(...roof); const e = [W / 2 + o, H - (o * r) / (W / 2)], L = Q / 2 + 0.45, U = Q / 2.6, V = Math.hypot(W / 2 + o, r + 0.3) / 2.6; for (const s of [1, -1]) { const A = [e[0] * s, e[1], L * s], B = [e[0] * s, e[1], -L * s], C = [0, H + r, -L * s], D = [0, H + r, L * s]; g.quad(A, B, C, D, [0, 0, U, V]); g.quad([A[0], A[1] - 0.14, A[2]], D.map((v, j) => v - (j === 1 ? 0.14 : 0)), C.map((v, j) => v - (j === 1 ? 0.14 : 0)), [B[0], B[1] - 0.14, B[2]]); g.quad([e[0] * s, e[1] - 0.14, L * s], [e[0] * s, e[1] - 0.14, -L * s], B, A, [0, 0, U, 0.05]); } g.tube([[0, H + r + 0.02, -L], [0, H + r + 0.02, L]], 0.13, 6, 1.2);
   g.use('wood').tint('#5a4330', 0, 2); for (const s of [1, -1]) g.box((W / 2 + 0.02) * s, -0.2, Q / 2 - 0.1, 0.18, H + 0.1, 0.2).box((W / 2 + 0.02) * s, -0.2, -Q / 2 + 0.1, 0.18, H + 0.1, 0.2); g.box(0, 0, Q / 2 + 0.03, 1.05, 2, 0.12); g.use('stone'); g.k.setRGB(...wall.map((v) => v * 0.8)); g.box(W * 0.24, H, Q * 0.22, 0.7, r + 0.9, 0.7);
@@ -89,10 +86,6 @@ function town(g, w, o) { // laid out along the pier: -z local = inland
 }
 
 // ---------------------------------------------------------------- places worth the detour
-export function lmSpot(w, o) { // where on the island the landmark stands, and which way it faces
-  const R = mulberry(o.seed * 7 + 5), a = R() * 6.283, sn = Math.sin(a), cs = Math.cos(a); if (o.lm === 'wreck' || o.lm === 'arch') { const e = w.edge(o, o.x + sn * 9, o.z + cs * 9) - (o.lm === 'wreck' ? 2 : 5); return { x: sn * e, z: cs * e, a: a + (o.lm === 'wreck' ? 1.1 : 0), r: 11, y: o.lm === 'wreck' ? 0 : -1.5 }; }
-  let b = { x: 0, z: 0, h: -9 }; for (let i = 0; i < 30; i++) { const q = R() * 6.283, d = R() * o.r * 0.6, x = Math.sin(q) * d, z = Math.cos(q) * d, h = w.height(o, o.x + x, o.z + z) - d * 0.03; if (h > b.h) b = { x, z, h }; } return { x: b.x, z: b.z, a: Math.atan2(b.x, b.z) + 0.3, r: o.lm === 'lighthouse' ? 7 : 13, y: Math.max(1, w.height(o, o.x + b.x, o.z + b.z)) };
-}
 function landmark(g, w, o) {
   const P = o.at, R = g.R, B = o.biome, W = [[1.9, 1.8, 1.6], [1.35, 1.4, 1.5], [0.75, 0.68, 0.66], [1.05, 1.05, 0.9], [1.5, 1.42, 1.25]][B], glow = [], G = (x, y, z, big) => { const c = Math.cos(P.a), s = Math.sin(P.a); glow.push({ x: o.x + P.x + c * x + s * z, y: P.y + y, z: o.z + P.z - s * x + c * z, big }); }, st = (k = 1) => { g.use('stone'); g.k.setRGB(W[0] * k, W[1] * k, W[2] * k); return g; }; g.at(P.x, P.y, P.z, P.a);
   if (o.lm === 'lighthouse') {
@@ -119,18 +112,41 @@ function landmark(g, w, o) {
 }
 
 export class Isles {
-  constructor(scene) { this.scene = scene; this.live = new Map(); }
-  setWorld(w) { for (const v of this.live.values()) this.kill(v); this.live.clear(); this.w = w; }
+  constructor(scene) { this.scene = scene; this.live = new Map(); this.falls = []; }
+  setWorld(w, S) { this.L = S?.land || new Land(w); this.V = S?.isV || {}; for (const v of this.live.values()) this.kill(v); this.live.clear(); this.w = w; }
   kill(v) { this.scene.remove(v.grp); v.grp.traverse((m) => m.geometry?.dispose()); }
   update(x, z, R, night, all) {
-    let b = null, bd = R; for (const o of this.w.islands) { const d = Math.hypot(o.x - x, o.z - z) - o.r, v = this.live.get(o.id); if (!v && d < R) { if (all) this.live.set(o.id, this.make(o)); else if (d < bd) { bd = d; b = o; } } else if (v && d > R + 160) { this.kill(v); this.live.delete(o.id); } } if (b) this.live.set(b.id, this.make(b));
+    let b = null, bd = R; for (const o of this.w.islands) { const d = Math.hypot(o.x - x, o.z - z) - o.r, v = this.live.get(o.id); if (!v && d < R) { if (all) this.live.set(o.id, this.make(o)); else if (d < bd) { bd = d; b = o; } } else if (v && d > R + 160) { this.kill(v); this.live.delete(o.id); } else if (v && v.ver !== (this.V[o.id] || 0)) this.sync(v); } if (b) this.live.set(b.id, this.make(b));
   }
   make(o) {
-    const g = new Mesher(o.seed + 9); let q = null; if (o.lm) o.at ||= lmSpot(this.w, o); plants(g, this.w, o); const lg = o.lm ? landmark(g, this.w, o) : []; if (o.cap !== undefined) q = town(g, this.w, o); const grp = g.group({ under: ['rock', 'wood'] }), v = { o, grp, glow: q?.glow || lg, folk: q?.folk || [] }; grp.position.set(o.x, 0, o.z);
-    const t = new T.Mesh(terrain(this.w, o), ground(o.biome)); t.receiveShadow = t.castShadow = true; t.layers.enable(1); grp.add(t);
+    const g = new Mesher(o.seed + 9); let q = null; if (o.lm) o.at ||= lmSpot(this.w, o); const at = plants(g, this.L, o), lg = o.lm ? landmark(g, this.w, o) : []; if (o.cap !== undefined) q = town(g, this.w, o); const grp = g.group({ under: ['rock', 'wood'] }), v = { o, grp, glow: q?.glow || lg, folk: q?.folk || [], at, off: new Map(), work: new Map(), own: null, base: q?.glow || lg, vents: [], ver: -1 }; v.by = Object.fromEntries(grp.children.map((m) => [m.name, m])); grp.position.set(o.x, 0, o.z);
+    const t = new T.Mesh(terrain(this.L, o), ground(o.biome)); t.receiveShadow = t.castShadow = true; t.layers.enable(1); grp.add(t);
     if (q) { v.flag = new T.Mesh(flagGeo(), flagMat(1, '#e8b04a')); v.flag.castShadow = true; v.flag.position.set(...q.flag); v.flag.scale.setScalar(1.5); grp.add(v.flag); }
     if (q?.paid) for (const s of [0, Math.PI]) { const b = new T.Mesh(new T.PlaneGeometry(5.3, 1.95), bannerMat(q.paid.s)); b.position.set(...q.paid.p); b.rotation.y = q.paid.a + s; b.translateZ(0.03); b.castShadow = !s; b.receiveShadow = true; grp.add(b); }
-    this.scene.add(grp); return v;
+    this.scene.add(grp); this.sync(v); return v;
+  }
+  // what people did here: trees that are gone, walls that went up, whose flag flies
+  sync(v) {
+    const o = v.o, I = this.L.S[o.id]; v.ver = this.V[o.id] || 0; const cut = I?.cut || {};
+    for (const i in cut) if (!v.off.has(+i)) this.hide(v, +i); for (const i of [...v.off.keys()]) if (!cut[i]) this.show(v, i);
+    const B = (I?.b || []).map((b) => ({ ...b })), key = JSON.stringify(B.map((b) => [b.k, b.x, b.z, b.a, b.l, b.at])); v.bs = B; if (v.key !== key) { v.key = key; v.soon = -1; }
+    const f = I?.by && I.f ? JSON.stringify([I.f, I.c, I.fl]) : ''; if (f !== v.fk) { v.fk = f; if (v.own) { v.grp.remove(v.own); v.own.traverse((m) => m.geometry?.dispose()); v.own = null; } if (f) { const g = new Mesher(o.seed), h = 6.4; pole(g, h); const G = (v.own = g.group()); G.position.set(I.f[0] - o.x, this.L.ground(o, ...I.f), I.f[1] - o.z); const m = new T.Mesh(flagGeo(), flagMat(0, COLORS[I.c] || COLORS[0], I.fl)); m.castShadow = true; m.position.y = h - 0.85; m.scale.setScalar(0.72); m.name = 'flag'; G.add(m); v.cloth = m; v.hoist = 0; v.grp.add(G); } }
+  }
+  hide(v, i) { const keep = []; for (const [k, a, b] of v.at[i] || []) { const q = v.by[k]?.geometry.attributes.position; if (!q) continue; keep.push([q, a, q.array.slice(a, b)]); q.array.fill(-60, a, b); q.addUpdateRange(a, b - a); q.needsUpdate = true; } v.off.set(i, keep); }
+  show(v, i) { for (const [q, a, d] of v.off.get(i)) { q.array.set(d, a); q.addUpdateRange(a, d.length); q.needsUpdate = true; } v.off.delete(i); }
+  fell(e) { // a tree goes over, a rock comes apart
+    const o = this.w.islands[e.id], p = this.L.plants(o).l[e.i]; if (!p || !this.live.has(o.id)) return null; const g = new Mesher(1); plant(g, p, o.biome); const G = g.group(), T0 = new T.Group(); G.scale.setScalar(p.s); G.rotation.y = p.a - (e.a || 0); T0.add(G); T0.position.set(p.x, p.y, p.z); T0.rotation.order = 'YXZ'; T0.rotation.y = e.a || 0; this.scene.add(T0); this.falls.push({ m: T0, t: 0, v: 0.2, r: 0, k: p.k, y: p.y }); return p;
+  }
+  works(t, dt, fx, cam) { // every frame: trees falling, frames filling up, chimneys
+    for (const f of this.falls) { f.t += dt; const tree = f.k !== PL.BOULDER && f.k !== PL.BUSH; if (tree) { f.v += Math.sin(f.r + 0.12) * 3.8 * dt; f.r += f.v * dt; if (f.r > 1.48) { f.r = 1.48; f.v *= -0.16; if (!f.hit) { f.hit = 1; fx?.thud(f.m.position, f.m.rotation.y); } } f.m.rotation.x = f.r; } f.m.position.y = f.y - Math.max(0, f.t - (tree ? 3.4 : 0)) * (tree ? 0.7 : 3); if (f.t > (tree ? 5.2 : 0.7)) { this.scene.remove(f.m); f.m.traverse((m) => m.geometry?.dispose()); f.dead = 1; } } this.falls = this.falls.filter((f) => !f.dead);
+    for (const v of this.live.values()) {
+      if (v.cloth) { v.hoist = Math.min(1, v.hoist + dt / 1.6); v.cloth.position.y = 1.4 + 4.15 * v.hoist; } if (v.soon === undefined) continue;
+      if (v.soon < 0 || (v.soon && t >= v.soon)) { const o = v.o; if (v.done) { v.grp.remove(v.done); v.done.traverse((m) => m.geometry?.dispose()); v.done = null; } const g = new Mesher(o.seed); v.glow = [...v.base]; v.vents = []; v.soon = 0; const ids = new Set();
+        for (const b of v.bs) { const id = [b.k, b.x, b.z, b.l].join(); if (b.at > t) { ids.add(id); if (!v.work.has(id)) { const w = frame(b, o); w.b = b; v.work.set(id, w); v.grp.add(w.grp); } v.soon = v.soon ? Math.min(v.soon, b.at) : b.at; if (b.l > 1) raise(g, { ...b, l: b.l - 1 }, o, this.L); } else { const r = raise(g, b, o, this.L); if (r.glow) v.glow.push(r.glow); if (r.smoke) v.vents.push(r.smoke); } }
+        for (const [id, w] of v.work) if (!ids.has(id)) { if (w.b.at <= t) fx?.dust(w.b); v.grp.remove(w.grp); w.grp.traverse((m) => m.geometry?.dispose()); v.work.delete(id); } if (Object.keys(g.B).some((k) => g.B[k].p.length)) { v.done = g.group({ under: ['wood', 'stone'] }); v.grp.add(v.done); } }
+      for (const w of v.work.values()) if (w.m) { const T1 = BUILD[w.b.k].time, k = clamp(1.04 - (w.b.at - t) / T1, 0, 1), n = Math.ceil(k * w.cuts.length); w.m.geometry.setDrawRange(0, w.cuts[Math.max(0, n - 1)] || 0); }
+      if (fx && v.vents.length && Math.hypot(v.o.x - cam.x, v.o.z - cam.z) < 260 && (v.vt = (v.vt || 0) - dt) < 0) { v.vt = 0.55 / v.vents.length + 0.12; fx.hearth(v.vents[(Math.random() * v.vents.length) | 0]); }
+    }
   }
   people(P, t, cam) { // townsfolk
     const M4 = (this.M4 ||= new T.Matrix4()), Q = (this.Q ||= new T.Quaternion()), V = (this.V3 ||= new T.Vector3()), S = (this.S ||= new T.Vector3(1.04, 1.04, 1.04)); if (cam.h > 135) return;

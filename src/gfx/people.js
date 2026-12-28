@@ -75,14 +75,14 @@ bool has_(float m, float b) { return mod(floor(m / b), 2.0) > 0.5; }
 void pose_(inout vec3 p, inout vec3 n) {
   p *= 32767.0 / 15000.0; float part = aB.w, tag = aW.w, m = iX.x; vObj = p; bool on = part > 9.5 ? abs(part - iX.y) < 0.5 : tag < 0.5; for (int i = 0; i < 8; i++) { float b = exp2(float(i)); if (has_(tag, b) && has_(m, b)) on = true; }
   if (!on) { p = vec3(0.0, 1.0, 0.0); return; }
-  if ((part > 0.5 && part < 1.5) && (has_(m, 8.0) || has_(m, 32.0))) p -= n * (has_(m, 8.0) ? 0.03 : 0.022) * smoothstep(1.62, 1.5, p.y);
+  if ((part > 0.5 && part < 1.5) && (has_(m, 8.0) || has_(m, 32.0))) p -= n * (has_(m, 8.0) ? 0.036 : 0.026) * max(smoothstep(1.62, 1.5, p.y), smoothstep(0.09, 0.14, abs(p.x)));
   vec4 x = vec4(0.0), y = x, z = x; vec3 w3 = aW.xyz / 255.0; w3 /= w3.x + w3.y + w3.z;
   for (int i = 0; i < 3; i++) { float w = w3[i], b = aB[i]; if (w < 0.01) continue; float k = w * iB.w; bone_(b, k * (1.0 - iA.z), iA.x, x, y, z); bone_(b, k * iA.z, iA.y, x, y, z); k = w - k; if (k > 0.002) { bone_(b, k * (1.0 - iB.z), iB.x, x, y, z); bone_(b, k * iB.z, iB.y, x, y, z); } }
   vec4 q = vec4(p, 1.0); p = vec3(dot(x, q), dot(y, q), dot(z, q)); n = normalize(vec3(dot(x.xyz, n), dot(y.xyz, n), dot(z.xyz, n)));
   float s = 0.955 + 0.085 * fract(iA.w * 13.7); p *= vec3(s * iX.z, s, s * iX.z); }
 vec4 tone_() { float t = aB.w, c = aC.x, g = aC.y, m = iX.x, r = fract(iA.w * 7.3); vec3 o; float st = 0.0; vRgh = 0.95;
   if (t < 0.5) { o = mix(iK, iK * vec3(0.86, 0.5, 0.48), g * 0.7); vRgh = 0.62; }
-  else if (t < 1.5) { o = has_(m, 8.0) ? vec3(0.55, 0.51, 0.43) : iS; st = !has_(m, 8.0) && r > 0.66 ? 1.0 : 0.0; }
+  else if (t < 1.5) { o = has_(m, 8.0) ? mix(vec3(0.55, 0.51, 0.43), iS, smoothstep(0.1, 0.135, abs(vObj.x))) : iS; st = !has_(m, 8.0) && r > 0.66 ? 1.0 : 0.0; }
   else if (t < 2.5) o = iP; else if (t < 3.5) { o = vec3(0.075, 0.046, 0.03); vRgh = 0.5; }
   else if (t < 4.5) o = r > 0.82 ? vec3(0.33, 0.3, 0.27) : r > 0.5 ? vec3(0.09, 0.05, 0.028) : vec3(0.028, 0.02, 0.016);
   else if (t < 5.5) o = has_(m, 4.0) ? mix(vec3(0.022, 0.022, 0.027), vec3(0.42, 0.3, 0.12), g) : has_(m, 2.0) ? vec3(0.5, 0.37, 0.19) : mix(vec3(0.32, 0.05, 0.04), iP, step(0.5, r));
@@ -92,13 +92,17 @@ vec4 tone_() { float t = aB.w, c = aC.x, g = aC.y, m = iX.x, r = fract(iA.w * 7.
   else if (t < 11.5) o = vec3(0.42, 0.29, 0.16); else if (t < 12.5) { o = vec3(0.12, 0.3, 0.14); vRgh = 0.15; } else if (t < 13.5) o = vec3(0.5, 0.41, 0.27); else if (t < 14.5) { o = vec3(0.2); vRgh = 0.5; } else if (t > 15.5) { o = g > 0.5 ? vec3(0.6) : vec3(0.42, 0.29, 0.16); vRgh = g > 0.5 ? 0.35 : 0.9; } else o = c > 0.95 ? vec3(3.0, 0.9, 0.2) : vec3(0.42, 0.29, 0.16);
   return vec4(o * c, st); }
 `;
-const FRAG = `{ vec3 q = vObj; float w = fract(sin(dot(floor(q * 240.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453), g = sin(q.x * 21.0 + q.y * 13.0) * sin(q.y * 17.0 - q.z * 23.0); vec3 o = vTone.rgb; if (vTone.w > 0.5) o = mix(o, vec3(0.09, 0.12, 0.2), smoothstep(0.42, 0.5, abs(fract(q.y * 17.0) - 0.5))); diffuseColor.rgb = o * (0.93 + 0.1 * w) * (0.95 + 0.09 * g); }`;
+const FPARS = `float h3_(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float n3_(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec2 e = vec2(0.0, 1.0); return mix(mix(mix(h3_(i), h3_(i + e.yxx), f.x), mix(h3_(i + e.xyx), h3_(i + e.yyx), f.x), f.y), mix(mix(h3_(i + e.xxy), h3_(i + e.yxy), f.x), mix(h3_(i + e.xyy), h3_(i + e.yyy), f.x), f.y), f.z); }
+`; // cloth: creases, wear, dust from the road
+const BUMP = `if (vRgh > 0.9) { float h = foldA_ * 0.03 + foldB_ * 0.007; vec3 a = dFdx(-vViewPosition), b = dFdy(-vViewPosition), r1 = cross(b, normal), r2 = cross(normal, a); float dt = dot(a, r1); normal = normalize(abs(dt) * normal - sign(dt) * (dFdx(h) * r1 + dFdy(h) * r2) * 0.8); }`;
+const FRAG = `float foldA_ = 0.0, foldB_ = 0.0; { vec3 q = vObj; float w = fract(sin(dot(floor(q * 240.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453), g = sin(q.x * 21.0 + q.y * 13.0) * sin(q.y * 17.0 - q.z * 23.0); vec3 o = vTone.rgb; if (vTone.w > 0.5) o = mix(o, vec3(0.09, 0.12, 0.2), smoothstep(0.42, 0.5, abs(fract(q.y * 17.0) - 0.5))); if (vRgh > 0.9) { foldA_ = n3_(q * vec3(15.0, 4.5, 15.0) + q.yzx * 2.0); foldB_ = n3_(q * vec3(46.0, 24.0, 46.0)); float wear = n3_(q * 7.0 + 9.0), near = clamp(3.0 / length(vViewPosition) - 0.2, 0.0, 1.0); o *= 0.72 + 0.5 * foldA_; o = mix(o, vec3(dot(o, vec3(0.33))) * 1.25 + 0.012, 0.3 + 0.3 * smoothstep(0.45, 0.85, wear)); o = mix(o, vec3(0.2, 0.16, 0.11), 0.42 * smoothstep(0.75, 0.2, q.y + 0.25 * foldB_)); o *= 1.0 - near * 0.2 * (0.5 + 0.5 * sin(q.y * 1500.0) * sin((q.x + q.z) * 1500.0)); } diffuseColor.rgb = o * (0.93 + 0.1 * w) * (0.95 + 0.09 * g); }`;
 const NEAR = 60; // sailors close by get the full body
 export class People {
   constructor(scene, max = 360) {
     if (!D) load(); this.eye = new T.Vector3(); this.L = D.lods.map((g, i) => {
       const n = i ? max : NEAR, A = (k, s) => { const a = new T.InstancedBufferAttribute(new Float32Array(n * s), s).setUsage(T.DynamicDrawUsage); g.setAttribute(k, a); return a; }, a = { A: A('iA', 4), B: A('iB', 4), S: A('iS', 3), P: A('iP', 3), K: A('iK', 3), X: A('iX', 4) }, un = { tBone: { value: D.tex } };
-      const m = new T.InstancedMesh(g, dress(new T.MeshStandardMaterial({ roughness: 0.9, side: T.DoubleSide }), { uniforms: un, vpars: PARS, norm: 'vec3 pP_ = position; pose_(pP_, objectNormal);', vert: 'transformed = pP_; vTone = tone_();', fpars: 'varying vec4 vTone; varying vec3 vObj; varying float vRgh;', frag: FRAG, rough: 'roughnessFactor = vRgh;', key: 'ppl' }), n); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.count = 0;
+      const m = new T.InstancedMesh(g, dress(new T.MeshStandardMaterial({ roughness: 0.9, side: T.DoubleSide }), { uniforms: un, vpars: PARS, norm: 'vec3 pP_ = position; pose_(pP_, objectNormal);', vert: 'transformed = pP_; vTone = tone_();', fpars: 'varying vec4 vTone; varying vec3 vObj; varying float vRgh;\n' + FPARS, frag: FRAG, bump: BUMP, rough: 'roughnessFactor = vRgh;', key: 'ppl' }), n); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.count = 0;
       const d = new T.MeshDepthMaterial({ side: T.DoubleSide }); d.onBeforeCompile = (s) => { Object.assign(s.uniforms, U, un); s.vertexShader = PARS + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vec3 nn_ = normal.xyz; pose_(transformed, nn_);'); }; m.customDepthMaterial = d; scene.add(m); return { m, a, n: 0, max: n };
     });
   }
@@ -107,7 +111,7 @@ export class People {
   clip(mode, walk, look) {
     if (walk > 0.3 && mode < 8) return 'walk';
     if (mode) return ['', 'steer', 'haul', 'lift', 'back', 'wave', 'hammer', 'aim', 'run', 'sprint', 'jump', 'roll', 'climb', 'swim', 'chop'][mode];
-    return FREE[(((this.now + look.sd * 137) / 23 + look.sd * 91) | 0) % FREE.length];
+    if (look.calm) return ((this.now + look.sd * 137) / 17) % 3 < 1 ? 'idle2' : 'idle'; return FREE[(((this.now + look.sd * 137) / 23 + look.sd * 91) | 0) % FREE.length];
   }
   secs(name) { return D.clips[name].n / 20; }
   row(o, name, phase, sd, k, out) { const c = D.clips[name], mv = MOVE[name]; if (mv === 2) { const a = Math.min(0.999, Math.max(0, phase)) * (c.n - 1), i = Math.floor(a); out.setXYZW(k, c.r + i, c.r + i + 1, a - i, o); return; } const f = mv ? phase * c.n : name === 'walk' ? (phase / (Math.PI * 2)) * c.n : (this.now + sd * 71) * 20 * (0.94 + 0.12 * sd), a = ((f % c.n) + c.n) % c.n, i = Math.floor(a); out.setXYZW(k, c.r + i, c.r + ((i + 1) % c.n), a - i, o); }

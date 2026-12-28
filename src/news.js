@@ -1,5 +1,6 @@
 // What players see under "News" on the first screen. Newest first; the page shows three.
 export const NEWS = [
+  ['28 December 2026', 'Go ashore', 'Stop by an island and step off your ship. Plant your flag, cut wood and stone, climb what you like, and build a home there.'],
   ['27 December 2026', 'Build it with us', 'The code is open. Bring your Claude, add a ship, a beast or a whole new mode, and it sails for everyone.'],
   ['27 December 2026', 'Keep her afloat', 'You can now send a coin for the server. Leave your name, and a ship out there may carry it.'],
   ['27 December 2026', 'Play alone', 'The whole story for you alone. Esc stops the sea, and you can let friends in later.'],

@@ -241,7 +241,7 @@ export class Ships {
       wish.push([x, z, a, hot.length || work ? 1.9 : 1.05, i === 0]); pose[i] = mode;
     }
     walk(v.map, v.w, wish, dt, v.guest); v.guest = null;
-    for (let i = s.id === this.eye ? 1 : 0; i < n; i++) { const w = v.w[i], sp = w.real || 0, there = !w.L && Math.hypot(wish[i][0] - w.x, wish[i][1] - w.z) < 0.9; w.k = damp(w.k, w.mv ? clamp(sp / 1.5, 0.5, 1.25) : 0, 9, dt); w.ph += sp * dt * STRIDE; w.y = damp(w.y ?? rise(v.map, w.x, w.z), rise(v.map, w.x, w.z), 14, dt); P.add(TR(M4, w.x, (w.z > v.map.zq || !v.map.qd ? base(s.cls, w.z / c.len) : deckY(s.cls, w.z)) + w.y + 0.05, w.z, w.a, 1.04, 1.04, 1.04, v.jolt ? v.jolt * 0.34 * Math.sin(v.jolt * 13 + i) : 0).premultiply(MW), w.mv || !there ? 0 : pose[i], w.ph, w.k, v.crew[i]); }
+    for (let i = s.id === this.eye || this.away?.has(s.id) ? 1 : 0; i < n; i++) { const w = v.w[i], sp = w.real || 0, there = !w.L && Math.hypot(wish[i][0] - w.x, wish[i][1] - w.z) < 0.9; w.k = damp(w.k, w.mv ? clamp(sp / 1.5, 0.5, 1.25) : 0, 9, dt); w.ph += sp * dt * STRIDE; w.y = damp(w.y ?? rise(v.map, w.x, w.z), rise(v.map, w.x, w.z), 14, dt); P.add(TR(M4, w.x, (w.z > v.map.zq || !v.map.qd ? base(s.cls, w.z / c.len) : deckY(s.cls, w.z)) + w.y + 0.05, w.z, w.a, 1.04, 1.04, 1.04, v.jolt ? v.jolt * 0.34 * Math.sin(v.jolt * 13 + i) : 0).premultiply(MW), w.mv || !there ? 0 : pose[i], w.ph, w.k, v.crew[i]); }
     void spd;
   }
 }

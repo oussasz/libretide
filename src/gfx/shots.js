@@ -1,6 +1,7 @@
 // A small photo studio. Shop pictures are taken from the real models, so a new part or ship gets its picture for free.
 import * as T from '../../vendor/three.module.min.js';
 import { partModel, shipModel } from './ships.js';
+import { workModel } from './works.js';
 
 const N = 176, curve = (x) => { x *= 0.95; x = Math.min(1, Math.max(0, (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14))); return 255 * (x < 0.0031308 ? x * 12.92 : 1.055 * Math.pow(x, 1 / 2.4) - 0.055); };
 export class Studio {
@@ -16,7 +17,7 @@ export class Studio {
     this.cam = new T.PerspectiveCamera(24, 1, 0.1, 400); this.rt = new T.WebGLRenderTarget(N * 2, N * 2, { type: T.HalfFloatType }); this.buf = new Uint16Array(N * N * 16);
   }
   take(key) {
-    if (!this.scene) this.set(); const [k, a, b] = key.split(':'), gl = this.gl, S = this.scene, m = k === 's' ? shipModel(+a, +b || 0) : partModel(k === 'a' ? 'a' + a : a), G = new T.Group(); G.add(m.g); S.add(G); G.updateMatrixWorld(true);
+    if (!this.scene) this.set(); const [k, a, b] = key.split(':'), gl = this.gl, S = this.scene, m = k === 's' ? shipModel(+a, +b || 0) : k === 'b' ? workModel(+a) : partModel(k === 'a' ? 'a' + a : a), G = new T.Group(); G.add(m.g); S.add(G); G.updateMatrixWorld(true);
     const B = new T.Box3(), t = new T.Box3(), C = new T.Vector3(), q = new T.Vector3(); G.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundingBox(); B.union(t.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); } }); B.getCenter(C);
     const yaw = m.yaw ?? 0.7, up = m.up ?? 0.42, D = new T.Vector3(Math.sin(yaw) * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up)), cam = this.cam, tan = Math.tan((cam.fov * Math.PI) / 360); let d = 1; // step back until every corner fits
     cam.position.copy(C).add(D); cam.lookAt(C); cam.updateMatrixWorld(); const X = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), Y = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);

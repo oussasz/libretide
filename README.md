@@ -52,6 +52,7 @@ No idea yet? Ask your Claude: *"Read AGENTS.md and play with the code. What woul
 - **Play alone.** The whole story in your own browser. Esc stops the sea. Let friends in later if you like.
 - **Open a server.** Give it a name, a real country's flag and room for up to 20 captains. Keep it public or share it with a code.
 - **Sail a real ship.** Wind, waves, storms, broadsides, boarding. Fit her out slot by slot, paint her, and fly a flag you drew yourself.
+- **Go ashore.** Run, climb and swim. Claim an island, gather wood and stone, and build a harbour, houses, a farm, a storehouse and a cannon tower.
 - **Fight for the map.** 23 ports, three powers, wars, races, treasure ships, monsters.
 - **Keep what you win.** Play as a guest, or make an account with a name and a password. No email is asked for.
 
@@ -72,6 +73,8 @@ It needs a computer with a keyboard and a mouse. Phones get a page that says so.
 | Y / N | answer a request |
 | M | the paper chart |
 | C | ship and captain: upgrades, skills, paint |
+
+On foot: W A S D and the mouse, Shift to run, Space to jump and climb, E to cut, mine, build or go aboard, G to plant your flag, B to choose a building, R to turn it, T for the island.
 
 ## Run it on your machine
 
@@ -103,12 +106,14 @@ The game runs the same rules in two places. On a server, `server/` keeps the wor
 | `src/core.js` | Maths, map, islands, weather, waves |
 | `src/data.js` | Ships, parts, prices, portraits: start here to change the balance |
 | `src/sim.js` | All the rules of the sea: sailing, guns, AI, wars, trade, story |
+| `src/land.js`, `src/realm.js` | Going ashore: the ground, walking and climbing, buildings; who owns an island and what it holds |
 | `src/wire.js` | What travels between server and browser |
 | `src/net.js` | Local, direct and server sessions |
 | `src/start.js` | Sends phones to a "made for computers" page, everyone else to the game |
 | `src/main.js` | Start-up, input, game loop |
 | `src/home.js`, `src/harbour.js` | First screen; accounts and the server list |
 | `src/about.js`, `src/config.js` | Make it yours, support, sharing; every outside link of the game |
+| `src/ashore.js` | Keys, building and the island panel while you are on foot |
 | `src/ui.js`, `src/chart.js`, `src/minimap.js`, `style.css` | HUD, port, workshop, chart, mini map |
 | `src/text.js`, `src/news.js` | Every line of dialogue and message; the news on the first screen |
 | `src/gfx/` | Three.js: sea, ships, crew, islands, effects |
@@ -122,7 +127,7 @@ The game runs the same rules in two places. On a server, `server/` keeps the wor
 There is no list of allowed ideas. A ship, a weapon or a beast is a fine start, but so is a whole new game on the same sea. None of these exist yet:
 
 - **New ways to play:** two fleets and one winner, a league of races, a hunt in the fog, a game with no fighting at all.
-- **Life off the ship:** step ashore, walk the island, cross swords, open a tavern.
+- **More life on land:** people who live in your village, crossed swords, a tavern.
 - **New maps:** a frozen sea, a river through the jungle, a city on the water, a whole other world.
 - **Whatever nobody has thought of.** If it would be fun, it can be here.
 

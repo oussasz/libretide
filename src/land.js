@@ -12,10 +12,10 @@ export const PL = { PALM: 0, LEAFY: 1, BUSH: 2, SPRUCE: 3, DEAD: 4, BOULDER: 5 }
 // w, d: footprint. slope: how uneven the ground may be. time: seconds to build
 export const BUILD = [
   { id: 'dock', wood: 30, stone: 0, w: 4, d: 17, sea: 1, time: 9 },
-  { id: 'house', wood: 20, stone: 8, w: 5.6, d: 7.4, slope: 2.8, time: 8 },
-  { id: 'farm', wood: 14, stone: 0, w: 9, d: 11, slope: 2.4, time: 6 },
-  { id: 'store', wood: 26, stone: 12, w: 7, d: 9.4, slope: 2.8, time: 9 },
-  { id: 'tower', wood: 18, stone: 36, w: 5.6, d: 5.6, slope: 3.2, time: 12 },
+  { id: 'house', wood: 20, stone: 8, w: 5.6, d: 7.4, slope: 4.8, time: 8 },
+  { id: 'farm', wood: 14, stone: 0, w: 9, d: 11, slope: 5.8, time: 6 },
+  { id: 'store', wood: 26, stone: 12, w: 7, d: 9.4, slope: 5.2, time: 9 },
+  { id: 'tower', wood: 18, stone: 36, w: 5.6, d: 5.6, slope: 4.2, time: 12 },
 ];
 export const TOP_LVL = 3, MAX_BUILD = 40;
 export const buildCost = (k, lvl = 0) => { const B = BUILD[k], q = lvl ? 0.6 + lvl * 0.7 : 1; return { wood: Math.round(B.wood * q), stone: Math.round(B.stone * q + lvl * 6) }; };
@@ -98,8 +98,9 @@ export class Land {
 }
 const around9 = (B) => [-0.5, 0, 0.5].flatMap((u) => [-0.5, 0, 0.5].map((v) => [u * B.w, v * B.d]));
 const inside = (b, x, z, m) => { const [u, v] = inn(b, x, z), B = BUILD[b.k]; return Math.abs(u) < B.w / 2 + m && Math.abs(v - (B.sea ? 4.5 : 0)) < B.d / 2 + m; };
+export const STEPS = { 1: [0.95, 3.4, 4.75], 3: [1.6, 4.3, 5.4], 4: [0.85, 2.2, 3.7] }, STEP = [0.36, 0.23]; // stone steps from the door down to the ground: half width, where the landing starts and ends; one step's depth and height
 export function topOf(b, x, z) {
-  const [u, v] = inn(b, x, z), a = Math.abs(u), c = Math.abs(v);
+  const [u, v] = inn(b, x, z), a = Math.abs(u), c = Math.abs(v), T = STEPS[b.k]; if (T && a < T[0] && v > T[1] + 0.2 && v < T[2] + 8.6) return b.y + 0.1 - Math.max(0, Math.ceil((v - T[2]) / STEP[0])) * STEP[1];
   if (b.k === 0) return (a < 1.8 && v > -4 && v < 13) || (a < 4 && v > 10 && v < 13) ? 1.4 : -99;
   if (b.k === 1) return a < 2.7 && c < 3.6 ? b.y + stories(b) + 2.2 * (1 - a / 2.4) : -99;
   if (b.k === 3) return a < 3.4 && c < 4.6 ? b.y + 3.4 + 2.8 * (1 - a / 3) : -99;
