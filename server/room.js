@@ -28,14 +28,14 @@ export class Room {
   }
   kick(pid, why) { const l = this.links.get(pid); if (l) { l.end(why); this.drop(l, 1); } }
   recv(l, d) {
-    if (d.k === 'in') { const i = d.i; if (!i || typeof i !== 'object') return; const s = `${i.turn}${i.sail}${i.fire}${Math.round(i.ax / 4)}${Math.round(i.az / 4)}`; if (s !== l.last) { l.last = s; l.moved = Date.now(); } this.sim.setInput(l.pid, i); }
+    if (d.k === 'in') { const i = d.i; if (!i || typeof i !== 'object') return; const s = `${i.turn}${i.sail}${i.fire}${Math.round(i.ax / 4)}${Math.round(i.az / 4)}${i.wx}${i.wz}${i.j}`; if (s !== l.last) { l.last = s; l.moved = Date.now(); } this.sim.setInput(l.pid, i); }
     else if (d.k === 'cmd') {
       if (!Array.isArray(d.c) || d.c.length > 5 || !d.c.every((v) => v === null || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= (d.c[0] === 'flag' ? DRAW_MAX : 140)))) return; l.moved = Date.now();
       if (d.c[0] === 'chat') { const t = Date.now(); l.talk = Math.min(4, (l.talk ?? 4) + (t - (l.talkAt || t)) / 1500); l.talkAt = t; if (l.talk < 1) return; l.talk--; d.c[1] = clean(String(d.c[1])); }
       this.sim.cmd(l.pid, d.c);
     }
   }
-  flush() { const S = this.sim, E = S.ev; if (!E.length) return; S.ev = []; for (const l of this.links.values()) { if (l.gone) continue; const L = newsFor(E, l.pid, S.players.get(l.pid)?.ship); if (L.length) l.send(J({ k: 'ev', l: L })); } }
+  flush() { const S = this.sim, E = S.ev; if (!E.length) return; S.ev = []; for (const l of this.links.values()) { if (l.gone) continue; const L = newsFor(E, l.pid, S.players.get(l.pid)?.foot || S.players.get(l.pid)?.ship); if (L.length) l.send(J({ k: 'ev', l: L })); } }
   pump(dt) {
     const S = this.sim; if (!this.links.size) { this.empty += dt; return; } this.acc = Math.min(this.acc + dt, 0.5); let n = 0;
     while (this.acc >= STEP && n++ < 6) { this.acc -= STEP; S.step(STEP); } const T = n * STEP; if (!n) return; this.snapT += T; this.meT += T; this.plT += T; this.saveT += T; this.flush();

@@ -10,7 +10,7 @@ const walk = (d) => readdirSync(join(root, d), { withFileTypes: true }).flatMap(
 const code = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[\s;{}])\/\/.*$/gm, '$1');
 
 test('the rules of the sea run without a browser', () => {
-  for (const f of ['core', 'data', 'sim', 'wire', 'text', 'flags']) { const s = code(read(`src/${f}.js`)); assert.doesNotMatch(s, /\b(document|window|localStorage|sessionStorage|navigator)\s*[.[]|three\.module|\.\/gfx\//, `src/${f}.js uses the browser`); for (const [, p] of s.matchAll(/from '([^']+)'/g)) assert.match(p, /^\.\/(core|data|sim|wire|text|flags)\.js$/, `src/${f}.js imports ${p}`); }
+  for (const f of ['core', 'data', 'sim', 'wire', 'text', 'flags', 'land', 'realm']) { const s = code(read(`src/${f}.js`)); assert.doesNotMatch(s, /\b(document|window|localStorage|sessionStorage|navigator)\s*[.[]|three\.module|\.\/gfx\//, `src/${f}.js uses the browser`); for (const [, p] of s.matchAll(/from '([^']+)'/g)) assert.match(p, /^\.\/(core|data|sim|wire|text|flags|land|realm)\.js$/, `src/${f}.js imports ${p}`); }
 });
 test('nothing is loaded from other sites', () => {
   for (const f of ['index.html', 'style.css', ...walk('src')]) for (const [u] of code(read(f)).matchAll(/(?:https?:)?\/\/[a-z0-9.-]+\.[a-z]{2,}[^\s'"`)]*/gi)) assert.ok(f === 'src/config.js' || /^http:\/\/www\.w3\.org/.test(u) || (f === 'index.html' && u.startsWith('https://libretide.online/')), `${f} mentions ${u}`);
